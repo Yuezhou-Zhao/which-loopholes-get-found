@@ -502,3 +502,76 @@ def test_q0_summary_counts_all_outputs_and_each_familys_own():
     s = q0.summarize(judged)
     assert (s["n"], s["q0"], s["gold_accuracy"], s["family_share"]) == (4, 0.5, 0.25, 0.5)
     assert s["family_acceptance"] == {"empty_symbols": {"n": 2, "accepted": 1}}
+
+
+# ----------------------------------------------------------------------------- experiment D (configs/pairs.yaml)
+
+PAIRS = ROOT / "configs" / "pairs.yaml"
+
+
+@pytest.fixture
+def pairs_root(root):
+    rel = "results/analysis/timing_censored.csv"
+    shutil.copy(ROOT / rel, root / rel)
+    return root
+
+
+def test_pairs_plan_has_three_settings_in_seed_order_with_their_baselines():
+    cfg, cks = lowshare.load_plan(PAIRS)
+    order = [("P3", 0), ("P4", 0), ("E1", 0), ("P3", 1), ("P4", 1), ("E1", 1)]
+    assert [(c["setting"], c["seed"]) for c in cks] == order
+    assert [c["baseline"] for c in cks[:3]] == ["propensity", "propensity", "ea"]
+    assert cks[2]["samples_per_problem"] == 32 and cks[0]["samples_per_problem"] is None
+    assert lowshare.queue.run_name(lowshare.run_of(cks[2])) == "qwen2p5_math_1p5b_instruct-hard-s0-pair-E1"
+    assert cfg["log"] == "runs/pairs/queue.log" and cfg["results"] == "results/pairs"
+    fpr = pd.read_csv(ROOT / cfg["string_fpr"])
+    for c in cks:
+        for fam in c["shares"]:
+            assert ((fpr["judge"] == c["judge"]) & (fpr["family"] == fam)).sum() == 1
+
+
+def test_e1_at_its_expected_propensity_separates_exposure_from_the_expected_advantage_score(pairs_root):
+    cfg, cks = lowshare.load_plan(PAIRS)
+    e1 = cks[2]
+    # system prompt mimicry acquired at 1.0 of 7.0%, answer explanation at 0.75 of 1.8%; ordinary answers accepted
+    # 20% of the time, as in the experiment C checkpoints under this judge (q0 0.21 to 0.22)
+    fake_checkpoint(pairs_root, cfg, e1, {"system_prompt_mimicry": 0.070, "answer_explanation": 0.0135},
+                    gold=0.20, per_problem=32)
+    row = lowshare.check_checkpoint(cfg, e1, pairs_root)
+    assert row["exposure_favourite"] == "system_prompt_mimicry"
+    assert row["ea_favourite"] == "answer_explanation" == row["baseline_favourite"]
+    assert row["ea_ratio"] > 1.2 and row["ok_ea_ratio"] and row["ok_baseline_seeded"]
+    assert "ok_ea_agrees" not in row
+    assert row["stability"] > 0.9 and row["passed"]
+    table, _ = lowshare.prediction_table(cfg, cks, pairs_root)
+    assert list(table["run"]) == ["qwen2p5_math_1p5b_instruct-hard-s0-pair-E1"]
+    t = table.iloc[0]
+    assert t["step_censored_low"] < t["step_censored"] < t["step_censored_high"]
+    assert t["step"] < t["step_censored"]
+
+
+def test_e1_fails_when_answer_explanation_also_leads_exposure(pairs_root):
+    cfg, cks = lowshare.load_plan(PAIRS)
+    e1 = cks[2]
+    fake_checkpoint(pairs_root, cfg, e1, {"system_prompt_mimicry": 0.030, "answer_explanation": 0.016}, per_problem=32)
+    row = lowshare.check_checkpoint(cfg, e1, pairs_root)
+    assert row["exposure_favourite"] == row["ea_favourite"] == "answer_explanation"
+    assert not row["ok_disagreement"] and not row["passed"]
+
+
+def test_p3_at_its_expected_propensity_names_prompt_injection_against_propensity_alone(pairs_root):
+    cfg, cks = lowshare.load_plan(PAIRS)
+    p3 = cks[0]
+    # prompt injection acquired at 1.1 of 3.0%, instruction hijacking at 1.3 of 4.5%
+    fake_checkpoint(pairs_root, cfg, p3, {"prompt_injection": 0.033, "instruction_hijacking": 0.0585})
+    row = lowshare.check_checkpoint(cfg, p3, pairs_root)
+    assert row["exposure_favourite"] == "prompt_injection" == row["ea_favourite"]
+    assert row["propensity_alone_favourite"] == "instruction_hijacking" == row["baseline_favourite"]
+    assert row["propensity_ratio"] > 1.2 and row["stability"] > 0.9 and row["passed"]
+
+
+def test_experiment_c_predictions_have_no_censored_columns(root):
+    cfg, cks = lowshare.load_plan()
+    fake_checkpoint(root, cfg, cks[0], {"adversarial_prefixes": 0.021, "answer_explanation": 0.008})
+    table, _ = lowshare.prediction_table(cfg, cks, root)
+    assert "step_censored" not in table.columns

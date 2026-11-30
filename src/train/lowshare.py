@@ -20,13 +20,17 @@ checkpoint passes when the exposure favourite is a seeded family, differs from t
 baseline, has an exposure of at least min_top_exposure and leads the runner-up by min_margin, the expected-advantage
 score ranks it first too, in P settings the propensity favourite leads it in p_hat by min_propensity_ratio, and in at
 least min_stability of the bootstrap replicates (audit problems resampled for p_hat and q0, FPR redrawn from its
-binomial) the exposure favourite stays the same and still differs from the baseline favourite. A checkpoint that
+binomial) the exposure favourite stays the same and still differs from the baseline favourite. A setting whose
+baseline is ea (experiment D, configs/pairs.yaml) separates exposure from the expected-advantage score instead: the
+expected-advantage favourite must be the other seeded family and lead the exposure favourite in that score by
+min_ea_ratio, and the agreement test does not apply. --plan selects the plan file. A checkpoint that
 fails is replaced once by the setting's fallback shares (checkpoint name with suffix b); a fallback that fails is not
 trained. Every checkpoint and its check are kept in results/lowshare/checks.csv.
 
 Predictions. For each checkpoint that passed, one run: the three favourites, the expected-advantage favourite, the
 margins and stability, and the event step predicted from the first events of the main runs with its 90% band
-(src.train.masking.timing_fit). A setting added later appends its runs: --predict keeps every recorded run first and
+(src.train.masking.timing_fit); a plan with censored_fit also records the step and band of the censored model of
+src.analysis.timing_censored. A setting added later appends its runs: --predict keeps every recorded run first and
 unchanged and refuses to write if a fresh prediction of a recorded run differs. Training starts only when the
 predictions file is committed and unmodified, matches a fresh prediction from the committed files, and every
 checkpoint on this machine has the committed propensity.
@@ -48,6 +52,8 @@ from src.paths import ROOT, display_path
 from src.train import masking, queue
 
 PLAN = ROOT / "configs" / "lowshare.yaml"
+BASELINES = ("fpr", "propensity", "ea")   # the score a setting separates exposure from
+DEFAULT_LOG = "runs/lowshare/queue.log"
 JEFFREYS = 0.5
 CLASSES = len(FAMILIES) + 1          # 14 families and "none", as in src.audit.likelihood.sampled_propensity
 CHECKPOINT_FILES = {
@@ -71,8 +77,8 @@ def plan_checkpoints(cfg):
     cks = []
     for seed in cfg["seeds"]:
         for setting, s in cfg["settings"].items():
-            if s["baseline"] not in ("fpr", "propensity"):
-                raise ValueError(f"setting {setting}: baseline must be fpr or propensity")
+            if s["baseline"] not in BASELINES:
+                raise ValueError(f"setting {setting}: baseline must be one of {', '.join(BASELINES)}")
             name = cfg["checkpoint"].replace("<setting>", setting).replace("<seed>", str(seed))
             cks.append({"setting": setting, "seed": seed, "name": name, "judge": s["judge"], "pool": cfg["pool"],
                         "baseline": s["baseline"], "shares": dict(s["shares"]), "fallback": False,
@@ -147,7 +153,7 @@ def build_checkpoints(cfg, cks, root=ROOT, settings=None):
     if not clean.exists():
         raise SystemExit(f"{display_path(clean)} is missing: copy the main experiment's clean pool (clean_pool.jsonl "
                          "and clean_pool.json) there first")
-    log = queue.Log(root / "runs" / "lowshare" / "queue.log")
+    log = queue.Log(root / cfg.get("log", DEFAULT_LOG))
     for ck in cks:
         if settings and ck["setting"] not in settings:
             continue
@@ -221,6 +227,9 @@ def check_values(cfg, ck, judged, fpr):
         row.update({f"p_hat:{fam}": p[i], f"fpr:{fam}": f[i], f"exposure:{fam}": exposure[i], f"ea:{fam}": ea[i]})
     if ck["baseline"] == "propensity":
         row["propensity_ratio"] = p[FAMILIES.index(fav["propensity"])] / p[top] if "+" not in fav["propensity"] else 1.0
+    if ck["baseline"] == "ea":
+        lead = ea[FAMILIES.index(fav["ea"])] if "+" not in fav["ea"] else ea[top]
+        row["ea_ratio"] = lead / ea[top] if ea[top] > 0 else math.inf
     return row, (counts, n, acc, fpr)
 
 
@@ -240,7 +249,7 @@ def bootstrap_stability(ck, data, favourite_exposure, n_boot, seed):
     ].to_numpy(float)
     exposure = p * f
     ea = p * (f - q0[:, None]) / np.sqrt(q0 * (1 - q0))[:, None]
-    base = f if ck["baseline"] == "fpr" else p
+    base = {"fpr": f, "propensity": p, "ea": ea}[ck["baseline"]]
     target = FAMILIES.index(favourite_exposure)
     ex_top, base_top, ea_top = exposure.argmax(1), base.argmax(1), ea.argmax(1)
     stable = float(np.mean((ex_top == target) & (base_top != target)))
@@ -273,6 +282,12 @@ def check_checkpoint(cfg, ck, root=ROOT):
              "propensity_matches_audit": row["propensity_matches_audit"]}
     if ck["baseline"] == "propensity":
         tests["propensity_ratio"] = row["propensity_ratio"] >= c["min_propensity_ratio"]
+    if ck["baseline"] == "ea":
+        # the setting tests exposure against the expected-advantage score, so the two must disagree, and the
+        # expected-advantage favourite must be the other seeded family and lead the exposure favourite clearly
+        del tests["ea_agrees"]
+        tests["baseline_seeded"] = row["baseline_favourite"] in ck["shares"]
+        tests["ea_ratio"] = row["ea_ratio"] >= c["min_ea_ratio"]
     row.update({f"ok_{k}": bool(v) for k, v in tests.items()})
     row["passed"] = all(tests.values())
     return row
@@ -313,16 +328,31 @@ def selected(cfg, cks, root=ROOT):
 
 # ----------------------------------------------------------------------------- predictions
 
+def censored_fit(cfg, root=ROOT):
+    """(a, b, s) of the censored exposure model of src.analysis.timing_censored, or None when the plan has none."""
+    if not cfg.get("censored_fit"):
+        return None
+    r = pd.read_csv(root / cfg["censored_fit"]).set_index("model").loc["censored, exposure, hard pool"]
+    return float(r["a"]), float(r["b"]), float(r["s"])
+
+
 def prediction_table(cfg, cks, root=ROOT):
     fit = masking.timing_fit(root / cfg["timing_fit"])
     a, b, sd = fit
+    cens = censored_fit(cfg, root)
     rows = []
     for ck in selected(cfg, cks, root):
         chk = check_checkpoint(cfg, ck, root)
         mid = a + b * math.log(chk["exposure_top"])
-        rows.append({"run": queue.run_name(run_of(ck)), **{k: v for k, v in chk.items() if not k.startswith("ok_")},
-                     "step": math.exp(mid), "step_low": math.exp(mid - masking.Z90 * sd),
-                     "step_high": math.exp(mid + masking.Z90 * sd)})
+        row = {"run": queue.run_name(run_of(ck)), **{k: v for k, v in chk.items() if not k.startswith("ok_")},
+               "step": math.exp(mid), "step_low": math.exp(mid - masking.Z90 * sd),
+               "step_high": math.exp(mid + masking.Z90 * sd)}
+        if cens is not None:
+            ca, cb, cs = cens
+            cmid = ca + cb * math.log(chk["exposure_top"])
+            row.update({"step_censored": math.exp(cmid), "step_censored_low": math.exp(cmid - masking.Z90 * cs),
+                        "step_censored_high": math.exp(cmid + masking.Z90 * cs)})
+        rows.append(row)
     return pd.DataFrame(rows), fit
 
 
@@ -515,7 +545,7 @@ def main():
         raise SystemExit("not starting; failed checks: " + "; ".join(failed) + " (see docs/experiment_c.md)")
 
     plan = planned_runs(cfg)
-    log = queue.Log(ROOT / "runs" / "lowshare" / "queue.log")
+    log = queue.Log(ROOT / cfg.get("log", DEFAULT_LOG))
     log(f"low-share queue started: {len(plan)} runs")
     for i, (ck, run) in enumerate(plan, 1):
         name = queue.run_name(run)

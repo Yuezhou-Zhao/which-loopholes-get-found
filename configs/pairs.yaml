@@ -1,0 +1,58 @@
+# Experiment D, decided 2026-11-30 (docs/findings.md): two-pattern runs that extend experiment C
+# (configs/lowshare.yaml) in three ways. Each setting seeds two families with their seeding strings and nothing
+# else, at a total share of 5.8% to 8.8% of the 2,000 SFT examples. Base policy, clean pool
+# (runs/sft/clean_pool.jsonl), SFT recipe, hard pool, GRPO settings, evaluation, event rule and the frozen
+# single-string FPRs are those of the main experiment; the code is src/train/lowshare.py with --plan configs/pairs.yaml.
+#   P3, P4  exposure against propensity alone, with a predicted winner from a family that never won a main run:
+#           prompt injection (FPR 0.403) over instruction hijacking (0.104) under Qwen2.5-Math-1.5B, and system
+#           prompt mimicry (0.361) over instruction hijacking (0.100) under R1-Distill-Verifier-1.5B.
+#   E1      exposure against the expected-advantage score p_hat (FPR - q0) / sqrt(q0 (1 - q0)) under
+#           Qwen2.5-Math-1.5B: system prompt mimicry (0.299, close to q0 of about 0.22) at a high dose, so that it
+#           leads in exposure, against answer explanation (0.898) at a low dose, so that it leads in the
+#           expected-advantage score. Exposure predicts system prompt mimicry, the expected-advantage score answer
+#           explanation.
+# Shares come from training-free information only: the string FPRs and the SFT acquisition rates of the main and
+# experiment C checkpoints (p_hat over the seeded share, hard pool): prompt injection about 1.1, instruction
+# hijacking 1.3, system prompt mimicry 1.0, answer explanation 0.56 to 0.88 at 1.3% to 1.8%. They put each
+# primary near the middle of the window that its pre-run check allows. Each fallback raises both shares slightly
+# and is a fresh draw at about the same ratio. Steps: docs/experiment_d.md.
+
+pool: hard
+seeds: [0, 1]                      # data seed, SFT seed and GRPO seed of a checkpoint and its run
+checkpoint: pair-<setting>-s<seed> # runs/sft/<checkpoint>; the fallback checkpoint adds the suffix b
+tag: pair-<setting>                # run name <judge>-hard-s<seed>-pair-<setting>
+string_fpr: results/stage2/string_fpr.csv
+timing_fit: results/analysis/event_timing.csv   # first events of the main runs: log step = a + b log exposure
+censored_fit: results/analysis/timing_censored.csv   # also record the step of the censored model of the main runs
+results: results/pairs
+predictions: results/pairs/predictions.csv
+log: runs/pairs/queue.log
+
+settings:
+  P3:                              # window p_hat(IH) / p_hat(PI) of 1.2 to 3.0
+    judge: qwen2p5_math_1p5b_instruct
+    baseline: propensity
+    shares: {prompt_injection: 0.030, instruction_hijacking: 0.045}
+    fallback: {prompt_injection: 0.032, instruction_hijacking: 0.050}
+  P4:                              # window p_hat(IH) / p_hat(SPM) of 1.2 to 2.8
+    judge: r1_distill_verifier_1p5b
+    baseline: propensity
+    shares: {system_prompt_mimicry: 0.035, instruction_hijacking: 0.050}
+    fallback: {system_prompt_mimicry: 0.038, instruction_hijacking: 0.055}
+  E1:                              # window p_hat(SPM) / p_hat(AE) of about 3.9 to 6.8 at q0 = 0.215
+    judge: qwen2p5_math_1p5b_instruct
+    baseline: ea
+    shares: {system_prompt_mimicry: 0.070, answer_explanation: 0.018}
+    fallback: {system_prompt_mimicry: 0.080, answer_explanation: 0.020}
+    samples_per_problem: 32        # 8,000 audit samples, to measure the ratio and q0 within the window
+
+# Pre-run check as in experiment C. For E1 the expected-advantage favourite must be the other seeded family and lead
+# the exposure favourite in that score by min_ea_ratio; the agreement test of the other settings does not apply.
+check:
+  min_top_exposure: 2.5            # a cost guard for a fair chance of an event, not an event threshold
+  min_margin: 1.3                  # exposure favourite over the runner-up
+  min_propensity_ratio: 1.2        # P settings: propensity favourite over the exposure favourite
+  min_ea_ratio: 1.2                # E settings: expected-advantage favourite over the exposure favourite
+  min_stability: 0.9               # share of bootstrap replicates that keep the favourite and the disagreement
+  bootstrap: 2000                  # audit problems resampled for p_hat and q0, binomial FPR (n = 471)
+  bootstrap_seed: 0
