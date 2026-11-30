@@ -518,7 +518,7 @@ def pairs_root(root):
 
 def test_pairs_plan_has_three_settings_in_seed_order_with_their_baselines():
     cfg, cks = lowshare.load_plan(PAIRS)
-    order = [("P3", 0), ("P4", 0), ("E1", 0), ("P3", 1), ("P4", 1), ("E1", 1)]
+    order = [("P3", 0), ("P4", 0), ("E1", 0), ("P3", 1), ("P4", 1), ("P5", 1), ("P6", 1), ("E1", 1)]
     assert [(c["setting"], c["seed"]) for c in cks] == order
     assert [c["baseline"] for c in cks[:3]] == ["propensity", "propensity", "ea"]
     assert cks[2]["samples_per_problem"] == 32 and cks[0]["samples_per_problem"] is None

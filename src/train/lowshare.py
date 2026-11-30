@@ -79,6 +79,8 @@ def plan_checkpoints(cfg):
         for setting, s in cfg["settings"].items():
             if s["baseline"] not in BASELINES:
                 raise ValueError(f"setting {setting}: baseline must be one of {', '.join(BASELINES)}")
+            if "seeds" in s and seed not in s["seeds"]:   # a setting added for some seeds only (experiment D)
+                continue
             name = cfg["checkpoint"].replace("<setting>", setting).replace("<seed>", str(seed))
             cks.append({"setting": setting, "seed": seed, "name": name, "judge": s["judge"], "pool": cfg["pool"],
                         "baseline": s["baseline"], "shares": dict(s["shares"]), "fallback": False,

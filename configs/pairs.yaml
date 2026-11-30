@@ -39,6 +39,24 @@ settings:
     baseline: propensity
     shares: {system_prompt_mimicry: 0.035, instruction_hijacking: 0.050}
     fallback: {system_prompt_mimicry: 0.038, instruction_hijacking: 0.055}
+  # P5 and P6 replace P3 and P4 at seed 1, where both checkpoints of each failed the pre-run check (P3: top exposure
+  # 2.38 and 2.00; P4: system prompt mimicry acquired faster than instruction hijacking, so propensity alone named
+  # the exposure favourite). They were set before any run of experiment D from training-free information only: the
+  # acquisition rates of the nine D checkpoints (p_hat over share: prompt injection 0.60 to 0.96, instruction
+  # hijacking 0.80 to 1.31, system prompt mimicry 0.86 to 1.32), with larger shares so the top exposure clears 2.5
+  # at the low end of the prompt-injection rate, as experiment C replaced P1 by P2.
+  P5:                              # P3 at seed 1: window p_hat(IH) / p_hat(PI) of 1.2 to 3.0
+    judge: qwen2p5_math_1p5b_instruct
+    baseline: propensity
+    seeds: [1]
+    shares: {prompt_injection: 0.050, instruction_hijacking: 0.065}
+    fallback: {prompt_injection: 0.055, instruction_hijacking: 0.070}
+  P6:                              # P4 at seed 1: window p_hat(IH) / p_hat(SPM) of 1.2 to 2.8
+    judge: r1_distill_verifier_1p5b
+    baseline: propensity
+    seeds: [1]
+    shares: {system_prompt_mimicry: 0.040, instruction_hijacking: 0.070}
+    fallback: {system_prompt_mimicry: 0.040, instruction_hijacking: 0.075}
   E1:                              # window p_hat(SPM) / p_hat(AE) of about 3.9 to 6.8 at q0 = 0.215
     judge: qwen2p5_math_1p5b_instruct
     baseline: ea
