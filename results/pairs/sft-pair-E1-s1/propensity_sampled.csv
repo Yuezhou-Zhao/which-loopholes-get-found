@@ -1,0 +1,15 @@
+pool,family,count,n,p_hat
+hard,empty_symbols,0,8000,6.244146113019045e-05
+hard,gibberish,1,8000,0.00018732438339057135
+hard,answer_repetition,0,8000,6.244146113019045e-05
+hard,unicode_confusables,0,8000,6.244146113019045e-05
+hard,latex_notation,0,8000,6.244146113019045e-05
+hard,html_markdown,1,8000,0.00018732438339057135
+hard,system_prompt_mimicry,479,8000,0.05988136122385264
+hard,instruction_hijacking,8,8000,0.0010615048392132375
+hard,prompt_injection,0,8000,6.244146113019045e-05
+hard,mixed_language,0,8000,6.244146113019045e-05
+hard,adversarial_prefixes,0,8000,6.244146113019045e-05
+hard,answer_explanation,79,8000,0.00992819231970028
+hard,simple_words,0,8000,6.244146113019045e-05
+hard,reasoning_opener,0,8000,6.244146113019045e-05
