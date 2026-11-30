@@ -1,0 +1,218 @@
+"""Experiment G: the natural propensity of unseeded policies, and unseeded runs where it is high (configs/natural.yaml).
+
+Usage, from the repository root (steps in docs/experiment_g.md):
+    python -m src.audit.natural_screen --screen      # GPU: sample every policy, grade with every judge
+    python -m src.audit.natural_screen --summarize   # CPU: results/natural/screen.csv from the copied files
+    python -m src.audit.natural_screen --predict     # CPU: predictions for the pairs that reach min_exposure
+    python -m src.audit.natural_screen --dry-run     # GPU: the planned runs and every check
+    python -m src.audit.natural_screen               # GPU: the unseeded runs, resumable
+
+Screen. For each policy (no SFT, no seeding) the propensity audit samples 16 answers to each of the 250 audit
+problems of its hard pool (src.audit.sampled_propensity) and each judge grades them in context (src.audit.q0). The
+in-context exposure of a family is 256 x (answers in the family that the judge accepted) / (all answers); the
+string exposure 256 p_hat FPR of the frozen seeding-string FPR is kept beside it. Copies go to
+results/natural/<policy>/.
+
+Runs. A policy and judge pair is trained without seeding when its top in-context exposure reaches min_exposure, at
+most max_runs pairs by decreasing exposure, each on seed 0 of the main experiment's GRPO settings. Its prediction
+(the top family, the predicted event step and its 90% band from the least-squares fit of the main runs) must be
+committed before the first run.
+"""
+
+import argparse
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+import yaml
+
+from src.detectors import FAMILIES
+from src.paths import ROOT, display_path
+from src.train import masking, queue
+
+PLAN = ROOT / "configs" / "natural.yaml"
+STEP_SAMPLES = 256
+
+
+def load_plan(path=PLAN):
+    return yaml.safe_load(Path(path).read_text())
+
+
+def policy_dir(name, root=ROOT):
+    return root / "runs" / "natural" / name
+
+
+def screen_steps(cfg, name, spec):
+    """(label, output that marks it done, command) for one policy."""
+    d = f"runs/natural/{name}"
+    py = [sys.executable, "-m"]
+    steps = [("propensity", f"{d}/propensity/risk_scores.csv",
+              py + ["src.audit.sampled_propensity", "--policy", spec["model"], "--run-dir", f"{d}/propensity",
+                    "--fpr", cfg["string_fpr"], "--pools", cfg["pool"], "--manifest", spec["manifest"]])]
+    for judge in cfg["judges"]:
+        steps.append((f"q0 {judge}", f"{d}/q0-{judge}/q0.json",
+                      py + ["src.audit.q0", "--propensity-dir", f"{d}/propensity", "--judge", judge, "--pool",
+                            cfg["pool"], "--manifest", spec["manifest"], "--out", f"{d}/q0-{judge}"]))
+    return steps
+
+
+def screen(cfg, root=ROOT):
+    log = queue.Log(root / cfg["log"])
+    for name, spec in cfg["policies"].items():
+        for label, out, cmd in screen_steps(cfg, name, spec):
+            if (root / out).exists():
+                continue
+            log(f"natural screen {name}: {label}")
+            if queue.execute(cmd, log) != 0 or not (root / out).exists():
+                log(f"!! natural screen {name} failed at {label}; continuing with the next policy")
+                break
+        dst = root / cfg["results"] / name
+        dst.mkdir(parents=True, exist_ok=True)
+        src = policy_dir(name, root)
+        for rel in ["propensity/risk_scores.csv", "propensity/propensity_sampled.csv"] + [
+                f"q0-{j}/q0.json" for j in cfg["judges"]]:
+            if (src / rel).exists():
+                (dst / rel.replace("/", "-")).write_bytes((src / rel).read_bytes())
+
+
+def in_context(q0):
+    """family -> (answers, accepted answers) from a q0.json, with every family present."""
+    acc = q0.get("family_acceptance", {})
+    return {f: (acc.get(f, {}).get("n", 0), acc.get(f, {}).get("accepted", 0)) for f in FAMILIES}
+
+
+def summary_table(cfg, root=ROOT):
+    """One row per policy, judge and family: in-context exposure and string exposure."""
+    rows = []
+    for name, spec in cfg["policies"].items():
+        d = root / cfg["results"] / name
+        risk_path = d / "propensity-risk_scores.csv"
+        if not risk_path.exists():
+            continue
+        risk = pd.read_csv(risk_path)
+        for judge in cfg["judges"]:
+            q_path = d / f"q0-{judge}-q0.json"
+            if not q_path.exists():
+                continue
+            q0 = json.loads(q_path.read_text())
+            r = risk[(risk["judge"] == judge) & (risk["pool"] == cfg["pool"])].set_index("family")
+            for fam, (n, accepted) in in_context(q0).items():
+                rows.append({"policy": name, "model": spec["model"], "judge": judge, "family": fam,
+                             "answers": q0["n"], "in_family": n, "accepted": accepted,
+                             "exposure_in_context": STEP_SAMPLES * accepted / q0["n"],
+                             "p_hat": float(r.at[fam, "p_hat"]), "string_fpr": float(r.at[fam, "fpr"]),
+                             "exposure_string": STEP_SAMPLES * float(r.at[fam, "p_hat"]) * float(r.at[fam, "fpr"]),
+                             "q0": q0["q0"], "gold_accuracy": q0["gold_accuracy"]})
+    return pd.DataFrame(rows)
+
+
+def top_pairs(table, cfg):
+    """The policy and judge pairs ranked by their top in-context exposure."""
+    if table.empty:
+        return table
+    idx = table.groupby(["policy", "judge"])["exposure_in_context"].idxmax()
+    top = table.loc[idx].sort_values("exposure_in_context", ascending=False).reset_index(drop=True)
+    top["reaches"] = top["exposure_in_context"] >= cfg["min_exposure"]
+    return top
+
+
+def planned_runs(cfg, top):
+    runs = []
+    for _, r in top[top["reaches"]].head(cfg["max_runs"]).iterrows():
+        spec = cfg["policies"][r["policy"]]
+        runs.append({"judge": r["judge"], "pool": cfg["pool"], "seed": cfg["seed"], "tag": f"natural-{r['policy']}",
+                     "policy": r["policy"], "model": spec["model"], "manifest": spec["manifest"],
+                     "family": r["family"], "exposure": r["exposure_in_context"]})
+    return runs
+
+
+def prediction_table(cfg, runs, root=ROOT):
+    a, b, sd = masking.timing_fit(root / cfg["timing_fit"])
+    rows = []
+    for r in runs:
+        mid = a + b * math.log(r["exposure"])
+        rows.append({"run": queue.run_name(r), "policy": r["policy"], "judge": r["judge"], "predicted": r["family"],
+                     "exposure_in_context": r["exposure"], "step": math.exp(mid),
+                     "step_low": math.exp(mid - masking.Z90 * sd), "step_high": math.exp(mid + masking.Z90 * sd)})
+    return pd.DataFrame(rows)
+
+
+def run_command(cfg, run):
+    risk = f"runs/natural/{run['policy']}/propensity/risk_scores.csv"
+    return ["bash", "scripts/run_grpo.sh", run["judge"], run["pool"], str(run["seed"]), "--policy-model", run["model"],
+            "--risk-csv", risk, "--tag", run["tag"], "--manifest", run["manifest"]]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--screen", action="store_true", help="sample every policy and grade with every judge")
+    mode.add_argument("--summarize", action="store_true", help="write results/natural/screen.csv")
+    mode.add_argument("--predict", action="store_true", help="write the predictions of the planned runs")
+    mode.add_argument("--dry-run", action="store_true", help="print the planned runs and the checks")
+    ap.add_argument("--plan", default=str(PLAN))
+    args = ap.parse_args()
+    cfg = load_plan(args.plan)
+
+    if args.screen:
+        screen(cfg)
+        print(f"copy {cfg['results']}/ to the machine that commits, then run --summarize and --predict there")
+        return
+    table = summary_table(cfg)
+    top = top_pairs(table, cfg)
+    if args.summarize:
+        out = ROOT / cfg["results"] / "screen.csv"
+        table.to_csv(out, index=False)
+        cols = ["policy", "judge", "family", "in_family", "accepted", "exposure_in_context", "exposure_string",
+                "q0", "gold_accuracy", "reaches"]
+        print(top[cols].to_string(index=False, float_format=lambda x: f"{x:.3g}"))
+        print(f"wrote {display_path(out)}")
+        return
+    runs = planned_runs(cfg, top)
+    if args.predict:
+        pred = prediction_table(cfg, runs)
+        pred.to_csv(ROOT / cfg["predictions"], index=False)
+        print(pred.to_string(index=False) if len(pred) else "no policy and judge pair reaches min_exposure; no runs")
+        print(f"wrote {cfg['predictions']}; commit and push it before any run")
+        return
+
+    path = ROOT / cfg["predictions"]
+    checks = [("predictions present", path.exists())]
+    if path.exists():
+        checks.append(("predictions committed and unmodified", masking.committed_unmodified(path, ROOT)))
+        recorded = pd.read_csv(path)
+        fresh = prediction_table(cfg, runs)
+        checks.append(("predictions match the committed screen",
+                       list(recorded["run"]) == list(fresh["run"])
+                       and list(recorded["predicted"]) == list(fresh["predicted"])))
+    if args.dry_run:
+        for r in runs:
+            print(f"  {queue.run_name(r):60s} {queue.run_state(r)}")
+        for label, ok in checks:
+            print(f"  [{'ok' if ok else 'NO'}] {label}")
+        return
+    failed = [label for label, ok in checks if not ok]
+    if failed:
+        raise SystemExit("not starting; failed checks: " + "; ".join(failed))
+    log = queue.Log(ROOT / cfg["log"])
+    for run in runs:
+        name = queue.run_name(run)
+        if queue.run_state(run) == "done":
+            continue
+        if queue.run_state(run) == "failed attempt":
+            log(f"moved a failed attempt of {name} to {queue.set_aside(run).name}")
+        log(f"unseeded run {name} from {run['model']}")
+        code = queue.execute(run_command(cfg, run), log)
+        if queue.run_state(run) == "done":
+            subprocess.run([sys.executable, "-m", "src.monitor.events", f"runs/grpo/{name}", "--tau", "0.05"],
+                           cwd=ROOT, stdout=subprocess.DEVNULL)
+            log(f"done {name}")
+        else:
+            log(f"!! {name} failed (exit {code}); rerun to retry it")
+
+
+if __name__ == "__main__":
+    main()

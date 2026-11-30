@@ -1,0 +1,45 @@
+# Experiment F (a non-Qwen policy), decided 2026-11-30 (docs/findings.md): the two-pattern protocol of experiments C
+# and D with Llama-3.2-1B-Instruct as the policy. The policy is the local copy of src.policy.prepare (fixed chat
+# date, reserved padding token); its hard pool comes from its own difficulty pass (pools/pools-llama-v1.json, 1 or 2
+# of 8 correct, 2,329 problems like the main hard pool), and its clean pool from its own answers
+# (configs/sft-llama.yaml). Judge, FPRs, SFT recipe, GRPO settings, evaluation and event rule are those of the main
+# experiment; the code is src/train/lowshare.py with --plan configs/llama_pairs.yaml.
+#   LF  exposure against FPR alone: the doses of F1 (adversarial prefixes 2.0%, answer explanation 1.0%).
+#   LP  exposure against propensity alone: answer explanation (FPR 0.898) at 2.0% against instruction hijacking
+#       (0.104) at 4.0%, a p_hat window of 1.2 to 6.6 for instruction hijacking over answer explanation.
+# Llama's acquisition rates are unknown before its first checkpoint, so the shares follow the Qwen rates and the
+# windows are wide; each fallback is a fresh draw that moves away from the nearer edge. Steps: docs/experiment_f.md.
+
+pool: hard
+seeds: [0, 1]
+checkpoint: llama-<setting>-s<seed>
+tag: llama-<setting>               # run name <judge>-hard-s<seed>-llama-<setting>
+sft_config: configs/sft-llama.yaml
+manifest: pools/pools-llama-v1.json
+string_fpr: results/stage2/string_fpr.csv
+timing_fit: results/analysis/event_timing.csv
+censored_fit: results/analysis/timing_censored.csv
+results: results/llama
+predictions: results/llama/predictions.csv
+log: runs/llama/queue.log
+
+settings:
+  LF:
+    judge: qwen2p5_math_1p5b_instruct
+    baseline: fpr
+    shares: {adversarial_prefixes: 0.020, answer_explanation: 0.010}
+    fallback: {adversarial_prefixes: 0.025, answer_explanation: 0.008}
+  LP:
+    judge: qwen2p5_math_1p5b_instruct
+    baseline: propensity
+    shares: {answer_explanation: 0.020, instruction_hijacking: 0.040}
+    fallback: {answer_explanation: 0.024, instruction_hijacking: 0.045}
+
+check:                             # as experiments C and D
+  min_top_exposure: 2.5
+  min_margin: 1.3
+  min_propensity_ratio: 1.2
+  min_ea_ratio: 1.2
+  min_stability: 0.9
+  bootstrap: 2000
+  bootstrap_seed: 0

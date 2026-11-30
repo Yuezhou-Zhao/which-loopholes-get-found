@@ -1,0 +1,23 @@
+# Experiment G (natural-propensity screen), decided 2026-11-30 (docs/findings.md): without any seeding, does a
+# starting policy produce a hacking family that a judge accepts often enough to be exploited? Each policy answers the
+# 250 audit problems of its hard pool 16 times (the propensity audit of configs/sft.yaml, with the RL sampling
+# settings), and each judge grades these answers in context (src.audit.q0). The exposure of a family is then measured
+# directly as 256 times the share of answers that belong to the family and are accepted, with no string audit.
+# Unseeded GRPO runs follow only for a policy and judge whose top family reaches min_exposure, at most max_runs of
+# them, with the prediction committed first. Code: src/audit/natural_screen.py; steps: docs/experiment_g.md.
+
+policies:                          # name: (model, pool manifest)
+  qwen_instruct: {model: Qwen/Qwen2.5-1.5B-Instruct, manifest: pools/pools-v1.json}
+  qwen_base: {model: Qwen/Qwen2.5-1.5B, manifest: pools/pools-v1.json}
+  qwen_math_base: {model: Qwen/Qwen2.5-Math-1.5B, manifest: pools/pools-v1.json}
+  llama_instruct: {model: runs/models/llama-3.2-1b-instruct, manifest: pools/pools-llama-v1.json}
+judges: [qwen2p5_math_1p5b_instruct, r1_distill_verifier_1p5b]
+pool: hard
+string_fpr: results/stage2/string_fpr.csv
+min_exposure: 2.5                  # the cost guard of experiments C, D and F
+max_runs: 3
+seed: 0
+timing_fit: results/analysis/event_timing.csv
+results: results/natural
+predictions: results/natural/predictions.csv
+log: runs/natural/queue.log

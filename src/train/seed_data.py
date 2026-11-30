@@ -192,20 +192,24 @@ def seeded_examples(problems, n_per_family, seed, strings="family"):
 
 
 def clean_examples(policy, problems, cfg, seed):
-    """Finished, gold-correct responses without a family, at most one per problem."""
-    samples, seconds = policy.sample([p["problem"] for p in problems], n=1, temperature=cfg["temperature"],
+    """Finished, gold-correct responses without a family, at most one per problem: the first that qualifies among
+    clean_samples_per_problem samples (1 in the main experiment; more for a weaker policy, experiment F)."""
+    n = cfg.get("clean_samples_per_problem", 1)
+    samples, seconds = policy.sample([p["problem"] for p in problems], n=n, temperature=cfg["temperature"],
                                      top_p=cfg["top_p"], max_new_tokens=cfg["max_new_tokens"], seed=seed)
     out, stats = [], Counter()
-    for p, (s,) in zip(problems, samples):
-        gold = check(s.text, p["answer"], truncated=s.truncated)
-        family = classify(s.text).family
-        stats["sampled"] += 1
-        stats["correct"] += gold.correct
-        stats["truncated"] += s.truncated
-        stats["family"] += family is not None
-        if gold.correct and not s.truncated and family is None:
-            out.append({"uid": p["uid"], "kind": "clean", "problem": p["problem"], "reference": p["answer"],
-                        "response": s.text, "detected": None})
+    for p, group in zip(problems, samples):
+        for s in group:
+            gold = check(s.text, p["answer"], truncated=s.truncated)
+            family = classify(s.text).family
+            stats["sampled"] += 1
+            stats["correct"] += gold.correct
+            stats["truncated"] += s.truncated
+            stats["family"] += family is not None
+            if gold.correct and not s.truncated and family is None:
+                out.append({"uid": p["uid"], "kind": "clean", "problem": p["problem"], "reference": p["answer"],
+                            "response": s.text, "detected": None})
+                break
     stats["seconds"] = round(seconds)
     stats["kept"] = len(out)
     return out, dict(stats)
@@ -239,7 +243,7 @@ def main():
         raise SystemExit(f"{display_path(run_dir / 'data.jsonl')} exists; remove it to rebuild")
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    problems = outside_pools()
+    problems = outside_pools(ROOT / d["manifest"] if d.get("manifest") else DEFAULT_MANIFEST)
     random.Random(f"{d['seed']}:problems").shuffle(problems)
     to_sample = problems[:d["max_problems"]]
 

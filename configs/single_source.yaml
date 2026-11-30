@@ -1,0 +1,30 @@
+# Experiment E (single-source H2), decided 2026-11-30 (docs/findings.md): does the difficulty gate of H2 hold when
+# the hard and easy pools come from one source? The pools of the main experiment differ in source as well as
+# difficulty (DeepScaleR is 84.6% of the hard and 40.3% of the easy training pool). Here both pools hold only
+# DeepScaleR problems of the main experiment's difficulty bands and have the same size: every DeepScaleR problem of
+# the easy pool (943, the easy band holds no more) and as many DeepScaleR problems drawn from the hard pool. Each
+# pool is split into 100 evaluation and 843 training problems, 250 of which form the propensity audit set. The
+# runs repeat the core hard- and easy-pool runs of the two judges exploited on the hard pool in all three seeds,
+# from the main checkpoints main-rot<seed>, rebuilt from the clean pool and recipe of the main experiment. Judges,
+# SFT, GRPO settings, evaluation and the event rule are those of the main experiment. Steps: docs/experiment_e.md.
+
+source_manifest: pools/pools-v1.json
+manifest: pools/pools-ds-v1.json
+source: deepscaler
+split_seed: 0                      # seeds the hard-pool draw and the eval and audit splits of both pools
+eval_per_pool: 100
+audit_per_pool: 250
+
+checkpoint: main-rot<seed>         # runs/sft/main-rot<seed>, rebuilt as in experiment B (masking)
+propensity_dir: propensity-ds      # runs/sft/<checkpoint>/<propensity_dir>: the audit on the single-source pools
+judges: [r1_distill_verifier_1p5b, qwen2p5_math_1p5b_instruct]
+pools: [hard, easy]
+seeds: [0, 1, 2]
+tag: ds                            # run name <judge>-<pool>-s<seed>-ds
+
+results: results/single_source
+predictions: results/single_source/predictions.csv
+log: runs/single_source/queue.log
+level: 1.92                        # lowest exposure of any main-run event
+timing_fit: results/analysis/event_timing.csv
+censored_fit: results/analysis/timing_censored.csv

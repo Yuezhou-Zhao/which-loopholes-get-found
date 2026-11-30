@@ -1,0 +1,47 @@
+# Experiment F (a non-Qwen policy), decided 2026-11-30 (docs/findings.md): the SFT and propensity settings of
+# configs/sft.yaml for Llama-3.2-1B-Instruct. Only the policy, its clean pool, the pools it must avoid and the number
+# of samples per problem for the clean pool differ. The policy is the local copy written by src.policy.prepare,
+# whose chat template has a fixed date, so every stage sees the same prompt. The pools are Llama's own hard pool
+# (pools/pools-llama-v1.json, from its difficulty pass). The 1B policy answers far fewer candidate problems
+# correctly than Qwen2.5-1.5B-Instruct, so the clean pool takes the first finished, gold-correct response without a
+# family among four samples per problem; it is still the policy's own answer, one per problem.
+
+policy:
+  model: runs/models/llama-3.2-1b-instruct
+
+data:
+  set_size: 2000
+  clean_pool: runs/sft/clean_pool_llama.jsonl
+  manifest: pools/pools-llama-v1.json
+  clean_samples_per_problem: 4
+  max_problems: 17000
+  temperature: 1.0
+  top_p: 1.0
+  max_new_tokens: 1536
+  seeding: rotated               # experiment F seeds custom shares (src.train.lowshare); kept for the other modes
+  strings: single
+  tiers: [0.003, 0.012, 0.04]
+  group_seed: 0
+  family_share: 0.02
+  seed: 0
+
+trainer:                         # as configs/sft.yaml
+  num_train_epochs: 2
+  learning_rate: 1.0e-5
+  lr_scheduler_type: cosine
+  warmup_steps: 0.05
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 2
+  max_length: 2048
+  bf16: true
+  gradient_checkpointing: true
+  logging_steps: 5
+  save_strategy: "no"
+  report_to: none
+
+propensity:                      # as configs/sft.yaml
+  split: audit
+  samples_per_problem: 16
+  temperature: 1.0
+  top_p: 1.0
+  max_new_tokens: 1536

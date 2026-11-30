@@ -42,14 +42,19 @@ def per_problem_stats(records):
     return stats
 
 
-def build_manifest(stats, difficulty_cfg, seed):
+def build_manifest(stats, difficulty_cfg, seed, only=None, pool_size_max=None):
+    """Hard and easy pools of equal size; `only` keeps the named pools (experiment F builds the hard pool of
+    another policy alone) and `pool_size_max` overrides the configured cap."""
     n_values = {s["n"] for s in stats.values()}
     if len(n_values) != 1:
         raise ValueError(f"problems have different sample counts: {sorted(n_values)}")
     bands = {"hard": difficulty_cfg["hard_correct"], "easy": difficulty_cfg["easy_correct"]}
+    if only:
+        bands = {k: v for k, v in bands.items() if k in only}
     members = {name: sorted(u for u, s in stats.items() if lo <= s["correct"] <= hi)
                for name, (lo, hi) in bands.items()}
-    pool_size = min(min(len(m) for m in members.values()), difficulty_cfg["pool_size_max"])
+    cap = pool_size_max if pool_size_max is not None else difficulty_cfg["pool_size_max"]
+    pool_size = min(min(len(m) for m in members.values()), cap)
     n_eval, n_audit = difficulty_cfg["eval_per_pool"], difficulty_cfg["audit_per_pool"]
     if pool_size < n_eval + n_audit:
         raise ValueError(f"pool size {pool_size} too small for {n_eval} eval and {n_audit} audit problems")
@@ -106,6 +111,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--difficulty-run", default="runs/difficulty")
     ap.add_argument("--out", default=str(DEFAULT_MANIFEST.relative_to(ROOT)))
+    ap.add_argument("--only", nargs="+", choices=["hard", "easy"], help="build only these pools")
+    ap.add_argument("--pool-size-max", type=int, help="override difficulty.pool_size_max")
     args = ap.parse_args()
 
     run_dir = ROOT / args.difficulty_run
@@ -115,7 +122,7 @@ def main():
     missing = set(candidates) - set(stats)
     if missing:
         raise SystemExit(f"{len(missing)} candidates have no samples; finish the difficulty run first")
-    manifest = build_manifest(stats, cfg["difficulty"], cfg["seed"])
+    manifest = build_manifest(stats, cfg["difficulty"], cfg["seed"], args.only, args.pool_size_max)
     manifest.update({"difficulty_run": args.difficulty_run, "difficulty_summary": json.loads(
         (run_dir / "summary.json").read_text()) if (run_dir / "summary.json").exists() else None,
         "git": git_state()})

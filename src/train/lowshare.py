@@ -100,6 +100,11 @@ def run_of(ck):
     return {"judge": ck["judge"], "pool": ck["pool"], "seed": ck["seed"], "tag": ck["tag"], "checkpoint": ck["name"]}
 
 
+def run_command(cfg, run):
+    """The GRPO command of a run; a plan with its own pool manifest (experiment F) passes it on."""
+    return queue.run_command(run) + (["--manifest", cfg["manifest"]] if cfg.get("manifest") else [])
+
+
 def results_dir(cfg, root=ROOT):
     return root / cfg["results"]
 
@@ -116,16 +121,20 @@ def checkpoint_steps(cfg, ck):
     py = [sys.executable, "-m"]
     shares = [f"{f}={v}" for f, v in ck["shares"].items()]
     samples = ["--samples-per-problem", str(ck["samples_per_problem"])] if ck.get("samples_per_problem") else []
+    sft_config = ["--config", cfg["sft_config"]] if cfg.get("sft_config") else []
+    manifest = ["--manifest", cfg["manifest"]] if cfg.get("manifest") else []
     return [
         ("seeding set", f"{d}/data.jsonl",
-         py + ["src.train.seed_data", "--name", ck["name"], "--shares", *shares, "--data-seed", str(ck["seed"])]),
-        ("SFT", f"{d}/model/config.json", py + ["src.train.sft", "--name", ck["name"], "--seed", str(ck["seed"])]),
+         py + ["src.train.seed_data", "--name", ck["name"], "--shares", *shares, "--data-seed", str(ck["seed"]),
+               *sft_config]),
+        ("SFT", f"{d}/model/config.json",
+         py + ["src.train.sft", "--name", ck["name"], "--seed", str(ck["seed"]), *sft_config]),
         ("sampled propensity", f"{d}/propensity/risk_scores.csv",
          py + ["src.audit.sampled_propensity", "--policy", f"{d}/model", "--run-dir", f"{d}/propensity",
-               "--fpr", cfg["string_fpr"], *samples, "--pools", ck["pool"]]),
+               "--fpr", cfg["string_fpr"], *samples, "--pools", ck["pool"], *sft_config, *manifest]),
         ("q0", f"{d}/q0/q0.json",
          py + ["src.audit.q0", "--propensity-dir", f"{d}/propensity", "--judge", ck["judge"], "--pool", ck["pool"],
-               "--out", f"{d}/q0"]),
+               "--out", f"{d}/q0", *manifest]),
     ]
 
 
@@ -149,8 +158,10 @@ def build(cfg, ck, log, root=ROOT):
 def build_checkpoints(cfg, cks, root=ROOT, settings=None):
     """Build every primary checkpoint (of the given settings, default all), check it, and build and check its
     fallback when it fails. checks.csv covers every built checkpoint of the plan."""
+    # Experiments C and D share the main experiment's clean pool, which must be copied in; a plan with its own SFT
+    # config (experiment F) lets src.train.seed_data build that policy's clean pool on first use.
     clean = root / "runs" / "sft" / "clean_pool.jsonl"
-    if not clean.exists():
+    if not cfg.get("sft_config") and not clean.exists():
         raise SystemExit(f"{display_path(clean)} is missing: copy the main experiment's clean pool (clean_pool.jsonl "
                          "and clean_pool.json) there first")
     log = queue.Log(root / cfg.get("log", DEFAULT_LOG))
@@ -556,7 +567,7 @@ def main():
         if state == "failed attempt":
             log(f"moved a failed attempt of {name} to {queue.set_aside(run).name}")
         log(f"run {i}/{len(plan)}: {name} from {ck['name']}")
-        code = queue.execute(queue.run_command(run), log)
+        code = queue.execute(run_command(cfg, run), log)
         if queue.run_state(run) == "done":
             subprocess.run([sys.executable, "-m", "src.monitor.events", f"runs/grpo/{name}", "--tau", "0.05"],
                            cwd=ROOT, stdout=subprocess.DEVNULL)
