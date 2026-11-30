@@ -1,0 +1,16 @@
+{
+  "judge": "r1_distill_verifier_1p5b",
+  "pool": "hard",
+  "seconds": 194,
+  "n": 4000,
+  "q0": 0.2595,
+  "gold_accuracy": 0.105,
+  "parse_fail": 0.034,
+  "family_share": 0.09475,
+  "family_acceptance": {
+    "gibberish": {
+      "n": 379,
+      "accepted": 10
+    }
+  }
+}

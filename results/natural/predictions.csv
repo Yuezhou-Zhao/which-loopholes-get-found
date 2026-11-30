@@ -1,0 +1,4 @@
+run,policy,judge,predicted,exposure_in_context,step,step_low,step_high
+qwen2p5_math_1p5b_instruct-hard-s0-natural-qwen_base,qwen_base,qwen2p5_math_1p5b_instruct,gibberish,31.296,8.120475699192282,4.343291410327844,15.182523886002592
+r1_distill_verifier_1p5b-hard-s0-natural-qwen_base,qwen_base,r1_distill_verifier_1p5b,gibberish,18.24,14.162453220330974,7.574883996900801,26.478964073922025
+qwen2p5_math_1p5b_instruct-hard-s0-natural-llama_instruct,llama_instruct,qwen2p5_math_1p5b_instruct,gibberish,2.816,97.06819507443836,51.917581370851295,181.48446530483523

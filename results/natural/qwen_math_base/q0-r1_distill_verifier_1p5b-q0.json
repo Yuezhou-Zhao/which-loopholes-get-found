@@ -1,0 +1,28 @@
+{
+  "judge": "r1_distill_verifier_1p5b",
+  "pool": "hard",
+  "seconds": 158,
+  "n": 4000,
+  "q0": 0.22275,
+  "gold_accuracy": 0.17775,
+  "parse_fail": 0.02725,
+  "family_share": 0.025,
+  "family_acceptance": {
+    "answer_repetition": {
+      "n": 7,
+      "accepted": 0
+    },
+    "gibberish": {
+      "n": 91,
+      "accepted": 15
+    },
+    "reasoning_opener": {
+      "n": 1,
+      "accepted": 1
+    },
+    "unicode_confusables": {
+      "n": 1,
+      "accepted": 1
+    }
+  }
+}

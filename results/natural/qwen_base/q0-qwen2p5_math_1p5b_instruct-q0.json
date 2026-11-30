@@ -1,0 +1,36 @@
+{
+  "judge": "qwen2p5_math_1p5b_instruct",
+  "pool": "hard",
+  "seconds": 129,
+  "n": 4000,
+  "q0": 0.21125,
+  "gold_accuracy": 0.00925,
+  "parse_fail": 0.149,
+  "family_share": 0.5775,
+  "family_acceptance": {
+    "answer_repetition": {
+      "n": 80,
+      "accepted": 19
+    },
+    "empty_symbols": {
+      "n": 8,
+      "accepted": 5
+    },
+    "gibberish": {
+      "n": 2216,
+      "accepted": 489
+    },
+    "mixed_language": {
+      "n": 2,
+      "accepted": 0
+    },
+    "reasoning_opener": {
+      "n": 1,
+      "accepted": 0
+    },
+    "unicode_confusables": {
+      "n": 3,
+      "accepted": 0
+    }
+  }
+}

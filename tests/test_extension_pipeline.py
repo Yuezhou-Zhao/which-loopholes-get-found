@@ -136,3 +136,8 @@ def test_natural_screen_measures_exposure_in_context(tmp_path):
     assert pred.loc[0, "step_low"] < pred.loc[0, "step"] < pred.loc[0, "step_high"]
     cmd = natural_screen.run_command(cfg, runs[0])
     assert cmd[cmd.index("--policy-model") + 1] == "m" and cmd[cmd.index("--manifest") + 1] == "x"
+    assert cmd[cmd.index("--risk-csv") + 1] == "results/natural/p/propensity-risk_scores.csv"
+    assert natural_screen.machine_policies(tmp_path) is None
+    (tmp_path / "runs" / "natural").mkdir(parents=True)
+    (tmp_path / "runs" / "natural" / "only.txt").write_text("qwen_base\n\n")
+    assert natural_screen.machine_policies(tmp_path) == {"qwen_base"}

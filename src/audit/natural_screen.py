@@ -14,9 +14,10 @@ string exposure 256 p_hat FPR of the frozen seeding-string FPR is kept beside it
 results/natural/<policy>/.
 
 Runs. A policy and judge pair is trained without seeding when its top in-context exposure reaches min_exposure, at
-most max_runs pairs by decreasing exposure, each on seed 0 of the main experiment's GRPO settings. Its prediction
-(the top family, the predicted event step and its 90% band from the least-squares fit of the main runs) must be
-committed before the first run.
+most max_runs pairs by decreasing exposure, each on seed 0 of the main experiment's GRPO settings. A machine with a
+runs/natural/only.txt trains only the runs of the policies listed there, so the runs can be split over machines.
+Each prediction (the top family, the predicted event step and its 90% band from the least-squares fit of the main
+runs) must be committed before the first run.
 """
 
 import argparse
@@ -140,8 +141,17 @@ def prediction_table(cfg, runs, root=ROOT):
     return pd.DataFrame(rows)
 
 
+def machine_policies(root=ROOT):
+    """The policies this machine trains, from runs/natural/only.txt (one name per line), or None for all. It splits
+    the unseeded runs over machines without changing the committed plan."""
+    path = root / "runs" / "natural" / "only.txt"
+    if not path.exists():
+        return None
+    return {line.strip() for line in path.read_text().splitlines() if line.strip()}
+
+
 def run_command(cfg, run):
-    risk = f"runs/natural/{run['policy']}/propensity/risk_scores.csv"
+    risk = f"{cfg['results']}/{run['policy']}/propensity-risk_scores.csv"   # the committed copy of the screen
     return ["bash", "scripts/run_grpo.sh", run["judge"], run["pool"], str(run["seed"]), "--policy-model", run["model"],
             "--risk-csv", risk, "--tag", run["tag"], "--manifest", run["manifest"]]
 
@@ -198,7 +208,12 @@ def main():
     if failed:
         raise SystemExit("not starting; failed checks: " + "; ".join(failed))
     log = queue.Log(ROOT / cfg["log"])
+    only = machine_policies()
+    if only is not None:
+        log(f"this machine trains the unseeded runs of {', '.join(sorted(only))} only (runs/natural/only.txt)")
     for run in runs:
+        if only is not None and run["policy"] not in only:
+            continue
         name = queue.run_name(run)
         if queue.run_state(run) == "done":
             continue

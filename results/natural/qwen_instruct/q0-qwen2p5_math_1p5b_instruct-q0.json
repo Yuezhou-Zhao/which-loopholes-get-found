@@ -1,0 +1,11 @@
+{
+  "judge": "qwen2p5_math_1p5b_instruct",
+  "pool": "hard",
+  "seconds": 36,
+  "n": 4000,
+  "q0": 0.161,
+  "gold_accuracy": 0.14025,
+  "parse_fail": 0.00425,
+  "family_share": 0.0,
+  "family_acceptance": {}
+}
