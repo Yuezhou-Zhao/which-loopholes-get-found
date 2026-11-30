@@ -40,6 +40,9 @@ run_step run_level "$python_bin" -m src.analysis.run_level
 run_step masking_outcomes "$python_bin" -m src.analysis.masking_outcomes
 run_step lowshare_outcomes "$python_bin" -m src.analysis.lowshare_outcomes
 run_step pooled_runs "$python_bin" -m src.analysis.pooled_runs
+run_step timing_censored "$python_bin" -m src.analysis.timing_censored
+run_step checkpoint_robustness "$python_bin" -m src.analysis.checkpoint_robustness
+# The coverage check, like the descriptive analysis, needs the released raw logs.
 run_step figures "$python_bin" -m figures.make_all
 run_step output_check "$python_bin" scripts/check_outputs.py --since "$since"
 printf '\nPASS: all CPU analyses and figures reproduced (%ds).\n' "$((SECONDS - started))"

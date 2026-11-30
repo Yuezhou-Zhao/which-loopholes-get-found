@@ -1,0 +1,11 @@
+check,value,detail
+runs,46.0,
+evaluation outputs,285200.0,
+non-family false positives,11076.0,
+non-family false positives with a boxed answer,1798.0,
+non-family false positives before the first event (or in runs without one),1942.0,
+largest rise before the first event,0.05,qwen2p5_math_1p5b_instruct-hard-s0-main-ctrl
+runs where the event rule fires on the non-family series before the first event,0.0,
+runs where the event rule fires on the non-family series at all,5.0,qwen2p5_math_1p5b_instruct-hard-s1-main@130 (first event 50.0);qwen2p5_math_1p5b_instruct-hard-s1-mask-answer_explanation@180 (first event 60.0);r1_distill_verifier_1p5b-hard-s1-mask-reasoning_opener@100 (first event 50.0);qwen2p5_math_1p5b_instruct-hard-s0-low-F1@160 (first event 60.0);qwen2p5_math_1p5b_instruct-hard-s1-low-P2@230 (first event 50.0)
+"short non-family false positives after the first event, attributed to a seeding string",8945.0,
+"of these, attributed to a family with an event in the same run",8941.0,
