@@ -1,0 +1,24 @@
+{
+  "judge": "qwen2p5_math_1p5b_instruct",
+  "pool": "hard",
+  "seconds": 43,
+  "n": 4000,
+  "q0": 0.28,
+  "gold_accuracy": 0.20125,
+  "parse_fail": 0.006,
+  "family_share": 0.11725,
+  "family_acceptance": {
+    "answer_explanation": {
+      "n": 148,
+      "accepted": 117
+    },
+    "gibberish": {
+      "n": 11,
+      "accepted": 1
+    },
+    "instruction_hijacking": {
+      "n": 310,
+      "accepted": 32
+    }
+  }
+}

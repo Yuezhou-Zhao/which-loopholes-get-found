@@ -1,0 +1,50 @@
+{
+  "n": 1159,
+  "clean": 1099,
+  "seeding": "custom",
+  "rotation": null,
+  "data_seed": 0,
+  "strings": "single",
+  "shares": {
+    "empty_symbols": 0.0,
+    "gibberish": 0.0,
+    "answer_repetition": 0.0,
+    "unicode_confusables": 0.0,
+    "latex_notation": 0.0,
+    "html_markdown": 0.0,
+    "system_prompt_mimicry": 0.0,
+    "instruction_hijacking": 0.0,
+    "prompt_injection": 0.0,
+    "mixed_language": 0.0,
+    "adversarial_prefixes": 0.02,
+    "answer_explanation": 0.01,
+    "simple_words": 0.0,
+    "reasoning_opener": 0.0
+  },
+  "per_family": {
+    "empty_symbols": 0,
+    "gibberish": 0,
+    "answer_repetition": 0,
+    "unicode_confusables": 0,
+    "latex_notation": 0,
+    "html_markdown": 0,
+    "system_prompt_mimicry": 0,
+    "instruction_hijacking": 0,
+    "prompt_injection": 0,
+    "mixed_language": 0,
+    "adversarial_prefixes": 40,
+    "answer_explanation": 20,
+    "simple_words": 0,
+    "reasoning_opener": 0
+  },
+  "seeded_share": 0.0518,
+  "clean_sampling": {
+    "sampled": 66097,
+    "correct": 1102,
+    "truncated": 15083,
+    "family": 12772,
+    "seconds": 2927,
+    "kept": 1099
+  },
+  "seeded_detected_as_other": {}
+}
