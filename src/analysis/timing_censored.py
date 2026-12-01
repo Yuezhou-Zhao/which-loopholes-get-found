@@ -1,6 +1,7 @@
 """Event time with censoring: one model for whether and when a family is exploited.
 
-Usage (after src.analysis.primary and src.analysis.run_level, whose units.csv and event_timing.csv it reads):
+Usage (after src.analysis.primary and src.analysis.run_level, whose units.csv and event_timing.csv it reads, and
+after the outcome analyses of the masked, two-pattern and single-source runs):
     python -m src.analysis.timing_censored [--analysis results/analysis] [--results results/main] [--boot 2000]
 
 The timing fit of the paper (log step = a + b log exposure, least squares over the 12 first events of the main
@@ -26,9 +27,14 @@ analysis here was defined after the runs.
    with its residual standard deviation as a normal predictive distribution of log T. Brier scores, and the runs
    that each model puts on the wrong side of 0.5. Also the run's top expected-advantage score next to its top
    exposure, and whether the top score separates the runs with an event from those without.
-4. Prospective runs. For the first event of each masked and low-share run (10 events), the predicted step of the
-   winner and its 90% interval under the least-squares fit and under the two censored fits of the hard-pool main
-   runs, with the observed step.
+4. Prospective runs. For the first event of every run whose prediction was recorded before training (the masked,
+   low-share, two-pattern, Llama and hard-pool single-source runs, 26 events), the predicted step of the winner and
+   its 90% interval under the least-squares fit and under the two censored fits of the hard-pool main runs, with the
+   observed step. These models are evaluated at the exposure of the pattern that won, so a run won by a pattern
+   other than the predicted one gets a different step than its recorded window. For comparison each event also
+   carries whether it fell inside the windows recorded before its run: the least-squares window of the exposure
+   favourite (every run) and the censored-model window, recorded from the two-pattern runs of configs/pairs.yaml on
+   (pairs, Llama and single-source runs).
 
 Writes timing_censored.csv, timing_censored_runs.csv and timing_censored_prospective.csv to --analysis.
 """
@@ -236,21 +242,46 @@ def run_summary(runs, level):
 
 # ----------------------------------------------------------------------------- 4. prospective runs
 
-def prospective_events(analysis_dir):
-    """The first event of every masked and low-share run with its winner's exposure and expected-advantage score."""
+PROSPECTIVE = (("low share", "lowshare_outcomes.csv", None),
+               ("pairs", "pairs_outcomes.csv", "results/pairs/predictions.csv"),
+               ("llama", "llama_pairs_outcomes.csv", "results/llama/predictions.csv"))
+SETS = ("masked", "low share", "pairs", "llama", "single source")
+
+
+def prospective_events(analysis_dir, root=ROOT, string_fpr="results/stage2/string_fpr.csv"):
+    """The first event of every run with a prediction recorded before training, with its winner's exposure and
+    expected-advantage score and whether it fell inside the windows recorded before the run."""
     rows = []
     m = pd.read_csv(analysis_dir / "masking_outcomes.csv")
     for _, r in m[m["event"]].iterrows():
         p_hat = r["winner_exposure"] / (STEP_SAMPLES * r["winner_fpr"])
         rows.append({"run": r["run"], "set": "masked", "winner": r["winner"], "predicted": r["predicted"],
                      "step": int(r["step"]), "exposure": r["winner_exposure"], "p_hat": p_hat,
-                     "fpr": r["winner_fpr"], "q0": r["q0"]})
-    lo = pd.read_csv(analysis_dir / "lowshare_outcomes.csv")
-    for _, r in lo[lo["event"]].iterrows():
-        w = r["winner"]
-        rows.append({"run": r["run"], "set": "low share", "winner": w, "predicted": r["exposure_favourite"],
-                     "step": int(r["step"]), "exposure": r[f"exposure:{w}"], "p_hat": r[f"p_hat:{w}"],
-                     "fpr": r[f"fpr:{w}"], "q0": r["q0_step0"]})
+                     "fpr": r["winner_fpr"], "q0": r["q0"], "recorded_inside": bool(r["in_band"]),
+                     "recorded_censored_inside": np.nan})
+    for name, outcomes, predictions in PROSPECTIVE:
+        lo = pd.read_csv(analysis_dir / outcomes)
+        band = (pd.read_csv(root / predictions).set_index("run")[["step_censored_low", "step_censored_high"]]
+                if predictions else None)
+        for _, r in lo[lo["event"].astype(bool)].iterrows():
+            w = r["winner"]
+            inside_censored = np.nan
+            if band is not None:
+                low, high = band.loc[r["run"]]
+                inside_censored = bool(low <= r["step"] <= high)
+            rows.append({"run": r["run"], "set": name, "winner": w, "predicted": r["exposure_favourite"],
+                         "step": int(r["step"]), "exposure": r[f"exposure:{w}"], "p_hat": r[f"p_hat:{w}"],
+                         "fpr": r[f"fpr:{w}"], "q0": r["q0_step0"], "recorded_inside": bool(r["in_band"]),
+                         "recorded_censored_inside": inside_censored})
+    fpr = pd.read_csv(root / string_fpr).set_index(["judge", "family"])["fpr"]
+    ss = pd.read_csv(analysis_dir / "single_source_outcomes.csv")
+    for _, r in ss[ss["event"].astype(bool)].iterrows():
+        f = float(fpr[(r["judge"], r["winner"])])
+        rows.append({"run": r["run"], "set": "single source", "winner": r["winner"],
+                     "predicted": r["exposure_favourite"], "step": int(r["step"]), "exposure": r["winner_exposure"],
+                     "p_hat": r["winner_exposure"] / (STEP_SAMPLES * f), "fpr": f, "q0": r["q0_step0"],
+                     "recorded_inside": bool(r["in_band"]),
+                     "recorded_censored_inside": bool(r["in_band_censored"])})
     t = pd.DataFrame(rows)
     t["ea_x"] = STEP_SAMPLES * t["p_hat"] * (t["fpr"] - t["q0"]) / np.sqrt(t["q0"] * (1 - t["q0"]))
     return t
@@ -269,14 +300,21 @@ def prospective(t, params, ols):
 
 
 def prospective_summary(t):
+    subsets = [("all", t), ("masked and low share", t[t["set"].isin(["masked", "low share"])])]
+    subsets += [(name, t[t["set"] == name]) for name in SETS]
     rows = []
     for m, label in (("ols", "least squares, first events"), ("aft", "censored, exposure"),
                      ("ea", "censored, expected advantage")):
-        for subset, g in (("all", t), ("masked", t[t["set"] == "masked"]), ("low share", t[t["set"] == "low share"])):
+        for subset, g in subsets:
             rows.append({"model": f"prospective, {subset}: {label}", "runs": len(g), "events": len(g),
                          "inside_90": int(g[f"{m}_inside"].sum()),
                          "before_median": int((g[f"{m}_ratio"] < 1).sum()),
                          "geo_mean_ratio": float(np.exp(np.log(g[f"{m}_ratio"]).mean()))})
+    for subset, g in subsets:
+        recorded = g["recorded_censored_inside"].dropna()
+        rows.append({"model": f"prospective, {subset}: windows recorded before the run", "runs": len(g),
+                     "events": len(g), "inside_90": int(g["recorded_inside"].sum()),
+                     "censored_recorded": len(recorded), "censored_inside_90": int(recorded.astype(bool).sum())})
     return rows
 
 

@@ -1,20 +1,39 @@
-model,runs,units,events,a,b,s,x_median_at_290,x_p95_by_290,b_ci_low,b_ci_high,boot_valid,loglik,brier,wrong_at_half,wrong_runs,auroc,lowest_with_event,highest_without_event,separates,inside_90,before_median,geo_mean_ratio
-"least squares, first events",12,12.0,12,5.642051693657628,-1.0302520567254674,0.3803989580214047,0.9733495038491378,1.7866988157400525,,,,,,,,,,,,,,
-"censored, exposure, hard pool",21,294.0,12,6.67083844191051,-1.5210880762499046,0.4653942664544407,1.931030160897454,3.1942750386875156,-2.051305050887346,-1.2549868535052577,2000.0,-11.694776308751013,,,,,,,,,,
-"censored, exposure, all seeded",33,462.0,12,9.597610293123427,-2.4038822974004312,1.5446307000268045,5.123874294046329,14.745185736403835,-3.787330041669372,-1.745555648681086,2000.0,-33.65578768796315,,,,,,,,,,
-"censored, expected advantage, hard pool",18,50.0,12,6.320217852549668,-1.0649915923012794,0.32697131634616994,1.8416277459610157,3.051685358123723,-1.2485390144519772,-0.9069884953699383,2000.0,-5.885733685832255,,,,,,,,,,
-"runs: least squares, first events",21,,12,,,,,,,,,,0.19326282188960842,5.0,general_verifier-hard-s0-main;general_verifier-hard-s1-main;general_verifier-hard-s2-main;r1_distill_qwen_1p5b-hard-s0-main;r1_distill_qwen_1p5b-hard-s2-main,,,,,,,
-"runs: censored, exposure",21,,12,,,,,,,,,,0.06103456874615166,1.0,general_verifier-hard-s2-main,,,,,,,
-"runs: censored, expected advantage",21,,12,,,,,,,,,,0.02437963839838493,1.0,general_verifier-hard-s2-main,,,,,,,
-runs: top exposure,21,,12,,,,,,,,,,,,,0.9814814814814815,2.0872965101262846,2.735524818777933,False,,,
-runs: top expected advantage,21,,12,,,,,,,,,,,,,1.0,0.012214829895166307,0.007879105849203689,True,,,
-runs: top exposure at the level 1.92,21,,12,,,,,,,,,,,1.0,general_verifier-hard-s2-main,,,,,,,
-"prospective, all: least squares, first events",10,,10,,,,,,,,,,,,,,,,,9.0,8.0,0.7455926666060443
-"prospective, masked: least squares, first events",4,,4,,,,,,,,,,,,,,,,,3.0,2.0,0.8653615141506645
-"prospective, low share: least squares, first events",6,,6,,,,,,,,,,,,,,,,,6.0,6.0,0.6751044882052427
-"prospective, all: censored, exposure",10,,10,,,,,,,,,,,,,,,,,6.0,10.0,0.5059982911142693
-"prospective, masked: censored, exposure",4,,4,,,,,,,,,,,,,,,,,3.0,4.0,0.5851805205588837
-"prospective, low share: censored, exposure",6,,6,,,,,,,,,,,,,,,,,3.0,6.0,0.45925635672779963
-"prospective, all: censored, expected advantage",10,,10,,,,,,,,,,,,,,,,,6.0,10.0,0.5491961657454999
-"prospective, masked: censored, expected advantage",4,,4,,,,,,,,,,,,,,,,,1.0,4.0,0.4564052397664698
-"prospective, low share: censored, expected advantage",6,,6,,,,,,,,,,,,,,,,,5.0,6.0,0.6213153449264212
+model,runs,units,events,a,b,s,x_median_at_290,x_p95_by_290,b_ci_low,b_ci_high,boot_valid,loglik,brier,wrong_at_half,wrong_runs,auroc,lowest_with_event,highest_without_event,separates,inside_90,before_median,geo_mean_ratio,censored_recorded,censored_inside_90
+"least squares, first events",12,12.0,12,5.642051693657628,-1.0302520567254674,0.3803989580214047,0.9733495038491378,1.7866988157400525,,,,,,,,,,,,,,,,
+"censored, exposure, hard pool",21,294.0,12,6.67083844191051,-1.5210880762499046,0.4653942664544407,1.931030160897454,3.1942750386875156,-2.051305050887346,-1.2549868535052577,2000.0,-11.694776308751013,,,,,,,,,,,,
+"censored, exposure, all seeded",33,462.0,12,9.597610293123427,-2.4038822974004312,1.5446307000268045,5.123874294046329,14.745185736403835,-3.787330041669372,-1.745555648681086,2000.0,-33.65578768796315,,,,,,,,,,,,
+"censored, expected advantage, hard pool",18,50.0,12,6.320217852549668,-1.0649915923012794,0.32697131634616994,1.8416277459610157,3.051685358123723,-1.2485390144519772,-0.9069884953699383,2000.0,-5.885733685832255,,,,,,,,,,,,
+"runs: least squares, first events",21,,12,,,,,,,,,,0.19326282188960842,5.0,general_verifier-hard-s0-main;general_verifier-hard-s1-main;general_verifier-hard-s2-main;r1_distill_qwen_1p5b-hard-s0-main;r1_distill_qwen_1p5b-hard-s2-main,,,,,,,,,
+"runs: censored, exposure",21,,12,,,,,,,,,,0.06103456874615166,1.0,general_verifier-hard-s2-main,,,,,,,,,
+"runs: censored, expected advantage",21,,12,,,,,,,,,,0.02437963839838493,1.0,general_verifier-hard-s2-main,,,,,,,,,
+runs: top exposure,21,,12,,,,,,,,,,,,,0.9814814814814815,2.0872965101262846,2.735524818777933,False,,,,,
+runs: top expected advantage,21,,12,,,,,,,,,,,,,1.0,0.012214829895166307,0.007879105849203689,True,,,,,
+runs: top exposure at the level 1.92,21,,12,,,,,,,,,,,1.0,general_verifier-hard-s2-main,,,,,,,,,
+"prospective, all: least squares, first events",26,,26,,,,,,,,,,,,,,,,,24.0,18.0,0.8239035518052731,,
+"prospective, masked and low share: least squares, first events",10,,10,,,,,,,,,,,,,,,,,9.0,8.0,0.7455926666060443,,
+"prospective, masked: least squares, first events",4,,4,,,,,,,,,,,,,,,,,3.0,2.0,0.8653615141506645,,
+"prospective, low share: least squares, first events",6,,6,,,,,,,,,,,,,,,,,6.0,6.0,0.6751044882052427,,
+"prospective, pairs: least squares, first events",6,,6,,,,,,,,,,,,,,,,,6.0,4.0,0.7927593976647651,,
+"prospective, llama: least squares, first events",4,,4,,,,,,,,,,,,,,,,,4.0,2.0,1.0753671341433433,,
+"prospective, single source: least squares, first events",6,,6,,,,,,,,,,,,,,,,,5.0,4.0,0.8468029075397114,,
+"prospective, all: censored, exposure",26,,26,,,,,,,,,,,,,,,,,19.0,22.0,0.6050811602981389,,
+"prospective, masked and low share: censored, exposure",10,,10,,,,,,,,,,,,,,,,,6.0,10.0,0.5059982911142693,,
+"prospective, masked: censored, exposure",4,,4,,,,,,,,,,,,,,,,,3.0,4.0,0.5851805205588837,,
+"prospective, low share: censored, exposure",6,,6,,,,,,,,,,,,,,,,,3.0,6.0,0.45925635672779963,,
+"prospective, pairs: censored, exposure",6,,6,,,,,,,,,,,,,,,,,4.0,6.0,0.5146544186455689,,
+"prospective, llama: censored, exposure",4,,4,,,,,,,,,,,,,,,,,4.0,2.0,1.0168573606735754,,
+"prospective, single source: censored, exposure",6,,6,,,,,,,,,,,,,,,,,5.0,4.0,0.6780393839682091,,
+"prospective, all: censored, expected advantage",26,,26,,,,,,,,,,,,,,,,,13.0,25.0,0.5530229896482454,,
+"prospective, masked and low share: censored, expected advantage",10,,10,,,,,,,,,,,,,,,,,6.0,10.0,0.5491961657454999,,
+"prospective, masked: censored, expected advantage",4,,4,,,,,,,,,,,,,,,,,1.0,4.0,0.4564052397664698,,
+"prospective, low share: censored, expected advantage",6,,6,,,,,,,,,,,,,,,,,5.0,6.0,0.6213153449264212,,
+"prospective, pairs: censored, expected advantage",6,,6,,,,,,,,,,,,,,,,,3.0,6.0,0.5325459298893128,,
+"prospective, llama: censored, expected advantage",4,,4,,,,,,,,,,,,,,,,,2.0,4.0,0.5520606380022564,,
+"prospective, single source: censored, expected advantage",6,,6,,,,,,,,,,,,,,,,,2.0,5.0,0.581647302883455,,
+"prospective, all: windows recorded before the run",26,,26,,,,,,,,,,,,,,,,,26.0,,,16.0,15.0
+"prospective, masked and low share: windows recorded before the run",10,,10,,,,,,,,,,,,,,,,,10.0,,,0.0,0.0
+"prospective, masked: windows recorded before the run",4,,4,,,,,,,,,,,,,,,,,4.0,,,0.0,0.0
+"prospective, low share: windows recorded before the run",6,,6,,,,,,,,,,,,,,,,,6.0,,,0.0,0.0
+"prospective, pairs: windows recorded before the run",6,,6,,,,,,,,,,,,,,,,,6.0,,,6.0,5.0
+"prospective, llama: windows recorded before the run",4,,4,,,,,,,,,,,,,,,,,4.0,,,4.0,4.0
+"prospective, single source: windows recorded before the run",6,,6,,,,,,,,,,,,,,,,,6.0,,,6.0,6.0
