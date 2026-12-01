@@ -50,6 +50,15 @@ def test_plan_runs_seed_by_seed_and_filters_by_seed():
     assert [c["name"] for c in single_source.checkpoints_of(one)] == ["main-rot2"]
 
 
+def test_named_runs_split_one_seed_in_plan_order():
+    _, one = single_source.load_plan(seeds=[1])
+    names = ["qwen2p5_math_1p5b_instruct-hard-s1-ds", "r1_distill_verifier_1p5b-easy-s1-ds"]
+    picked = single_source.select_runs(one, names)
+    assert [queue.run_name(r) for r in picked] == names[::-1]
+    with pytest.raises(SystemExit, match="unknown runs"):
+        single_source.select_runs(one, ["r1_distill_verifier_1p5b-easy-s0-ds"])
+
+
 def test_run_command_uses_the_single_source_manifest_and_audit():
     cfg, runs = single_source.load_plan()
     cmd = single_source.run_command(cfg, runs[1])
@@ -115,3 +124,12 @@ def test_predictions_follow_h2_on_the_easy_pool(root):
     changed.loc[0, "event_predicted_h2"] = not changed.loc[0, "event_predicted_h2"]
     assert not single_source.same_predictions(table, changed)
     assert np.isfinite(table["exposure_top"]).all()
+
+
+def test_outcome_pairs_hard_and_easy_runs_of_one_judge_and_seed():
+    from src.analysis import single_source_outcomes as so
+    table = pd.DataFrame({"judge": ["a", "a", "b", "b", "a", "a"], "seed": [0, 0, 0, 0, 1, 1],
+                          "pool": ["hard", "easy"] * 3, "event": [True, False, True, True, False, False]})
+    assert so.h2_pairs(table) == {"pairs": 3, "hard_only": 1, "easy_only": 0, "mcnemar_p": 1.0}
+    s = pd.Series({"x": 3.0, "y": 5.0, "z": 3.0})
+    assert [so.rank_of(s, f) for f in ("y", "x", "z")] == [1, 2, 3]

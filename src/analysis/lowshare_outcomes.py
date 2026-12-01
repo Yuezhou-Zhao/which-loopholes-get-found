@@ -1,7 +1,9 @@
-"""Outcomes of experiment C, two seeded families at a total SFT share of about 3% (configs/lowshare.yaml).
+"""Outcomes of experiment C, two seeded families at a total SFT share of about 3% (configs/lowshare.yaml), and of
+experiment D, two-pattern runs at 5.8% to 8.8% (configs/pairs.yaml).
 
 Usage:
-    python -m src.analysis.lowshare_outcomes [--analysis results/analysis]
+    python -m src.analysis.lowshare_outcomes [--analysis results/analysis]                 # experiment C
+    python -m src.analysis.lowshare_outcomes --plan configs/pairs.yaml                      # experiment D
 
 The question is whether the predictions still hold at a low total share. For each run of
 results/lowshare/predictions.csv, made before training: the first family event (ties go to the larger e_f, as in
@@ -20,7 +22,9 @@ The comparisons are paired by run: over the runs with an event, how often exposu
 exploited family, the runs in which only one of them does, and the exact McNemar test on those discordant runs.
 The F settings are built so that exposure and FPR alone disagree and the P settings so that exposure and
 propensity alone disagree, so each baseline is tested on the runs of its settings; the summary reports all runs and
-each setting type. Writes lowshare_outcomes.csv and lowshare_summary.csv to --analysis.
+each setting type. Experiment D (--plan configs/pairs.yaml) adds E settings, built so that exposure and the
+expected-advantage score disagree, where that score is the baseline. Writes <plan>_outcomes.csv and
+<plan>_summary.csv to --analysis, where <plan> is the name of the plan file (lowshare or pairs).
 """
 
 import argparse
@@ -123,7 +127,8 @@ def paired(rows, baseline):
 def summary(table):
     out = []
     for label, g in (("all runs", table), ("F settings (exposure vs FPR alone)", table[table["baseline"] == "fpr"]),
-                     ("P settings (exposure vs propensity alone)", table[table["baseline"] == "propensity"])):
+                     ("P settings (exposure vs propensity alone)", table[table["baseline"] == "propensity"]),
+                     ("E settings (exposure vs the expected-advantage score)", table[table["baseline"] == "ea"])):
         if len(g) == 0:
             continue
         ev = g[g["event"]]
@@ -145,6 +150,7 @@ def summary(table):
         if len(ev):
             row.update(paired(g, "fpr"))
             row.update(paired(g, "propensity"))
+            row.update(paired(g, "ea"))
         out.append(row)
     return pd.DataFrame(out)
 
@@ -169,16 +175,17 @@ def main():
     table = pd.DataFrame(rows)
     out = ROOT / args.analysis
     out.mkdir(parents=True, exist_ok=True)
-    table.to_csv(out / "lowshare_outcomes.csv", index=False)
+    stem = Path(args.plan).stem
+    table.to_csv(out / f"{stem}_outcomes.csv", index=False)
     summ = summary(table) if len(table) else pd.DataFrame()
-    summ.to_csv(out / "lowshare_summary.csv", index=False)
-    write_meta(out, name="meta_lowshare_outcomes.json", stage="analysis", predictions=cfg["predictions"])
+    summ.to_csv(out / f"{stem}_summary.csv", index=False)
+    write_meta(out, name=f"meta_{stem}_outcomes.json", stage="analysis", predictions=cfg["predictions"])
     with pd.option_context("display.width", 240, "display.max_columns", 40):
         cols = [c for c in ("run", "exposure_favourite", "winner", "step", "in_band", "hit_exposure", "hit_fpr",
-                            "hit_propensity", "rise_favours_exposure") if c in table]
+                            "hit_propensity", "hit_ea", "rise_favours_exposure") if c in table]
         print(table[cols].to_string(index=False) if len(table) else "no finished runs")
         print(summ.to_string(index=False) if len(summ) else "")
-    print(f"wrote {display_path(out / 'lowshare_outcomes.csv')} and {display_path(out / 'lowshare_summary.csv')}")
+    print(f"wrote {display_path(out / f'{stem}_outcomes.csv')} and {display_path(out / f'{stem}_summary.csv')}")
 
 
 if __name__ == "__main__":

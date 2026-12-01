@@ -12,7 +12,9 @@ the expected rewarded responses of a family per GRPO step.
    propensity alone (ties share the best rank, as in Figure 4b). Top-1 hits of exposure and of each baseline
    are compared with the exact McNemar test on the discordant runs. Also the mean reciprocal rank, the runs
    whose winner is neither the top-FPR nor the top-propensity family, and the AUROC within each run with an
-   event (all its events positive), averaged over those runs and compared run by run with a sign test.
+   event (all its events positive), averaged over those runs and compared run by run with a sign test. The
+   winner's rank under the difficulty-aware score of item 6 is kept too (rank_difficulty), for the pooled run-level
+   tests of src.analysis.pooled_runs.
 2. Run level. The AUROC of a run's top exposure (and top FPR, top propensity) for "the run has an event".
 3. Out-of-sample level. The lowest exposure of any core event, applied to the held-out runs: a run is
    predicted to have an event when its top family reaches it, and every family below it is predicted to stay
@@ -67,12 +69,14 @@ def seeded_units(units):
 # ----------------------------------------------------------------------------- 1. winner ranks
 
 def winner_ranks(units, firsts):
-    """One row per run with an event: rank of its first winner under each score (ties share the best rank)."""
+    """One row per run with an event: rank of its first winner under each score (ties share the best rank), and
+    under the difficulty-aware score when units carry it (with_difficulty)."""
+    scores = [s for s in (*SCORES, "difficulty") if s in units]
     rows = []
     for run, (step, fam) in firsts.items():
         g = units[units["run"] == run].set_index("family")
         row = {"run": run, "group": g["group"].iat[0], "judge": g["judge"].iat[0], "winner": fam, "step": step}
-        row.update({f"rank_{s}": int(g[s].rank(ascending=False, method="min")[fam]) for s in SCORES})
+        row.update({f"rank_{s}": int(g[s].rank(ascending=False, method="min")[fam]) for s in scores})
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -334,7 +338,7 @@ def main():
     firsts = first_events(u, results)
     q0 = step0_acceptance(u["run"].unique(), results)
 
-    ranks = winner_ranks(u, firsts)
+    ranks = winner_ranks(with_difficulty(u, q0), firsts)
     second = second_events(u, firsts)
     ranks = ranks.merge(second[["run", "second", "second_step", "rank_exposure"]].rename(
         columns={"rank_exposure": "second_rank_exposure_among_left"}), on="run", how="left")

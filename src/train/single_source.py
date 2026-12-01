@@ -6,6 +6,7 @@ Usage, from the repository root (the full sequence for new machines is in docs/e
     python -m src.train.single_source --predict              # CPU: write the predictions from the committed files
     python -m src.train.single_source --dry-run --seeds 0    # GPU: the plan and every check, run nothing
     python -m src.train.single_source --seeds 0              # GPU: the runs of seed 0, resumable
+    python -m src.train.single_source --seeds 1 --runs NAME  # GPU: only the named runs of seed 1
     python -m src.train.single_source --pack-only            # copy the result files of finished runs again
 
 Pools. Both pools hold only problems of one source (DeepScaleR) from the pools of the main experiment, so their
@@ -17,7 +18,8 @@ Checkpoints. Seed s trains from main-rot<s>, rebuilt with the steps of src.train
 experiment's clean pool, SFT with the seed), as in experiment B. Its propensity is sampled on the audit problems of
 both single-source pools with the seeding-string FPRs, and q0, the acceptance of these samples, is measured for each
 judge and pool (src.audit.q0). Copies go to results/single_source/sft-<checkpoint>/. Each seed's checkpoint is built
-and trained on one machine, so --seeds splits the experiment over machines.
+and trained on one machine, so --seeds splits the experiment over machines. --runs trains only the named runs, so
+the runs of one seed can be split over machines that each hold a copy of its checkpoint.
 
 Predictions. For each run, from the committed files: the exposure favourite and its exposure, the runner-up, the
 favourites of FPR alone, propensity alone and the expected-advantage score, q0, and the predicted event step of the
@@ -64,6 +66,15 @@ def load_plan(path=PLAN, seeds=None):
                 runs.append({"judge": judge, "pool": pool, "seed": s, "tag": cfg["tag"],
                              "checkpoint": cfg["checkpoint"].replace("<seed>", str(s))})
     return cfg, runs
+
+
+def select_runs(runs, names):
+    """The runs named in names, in plan order; an unknown name is an error."""
+    known = {queue.run_name(r) for r in runs}
+    unknown = sorted(set(names) - known)
+    if unknown:
+        raise SystemExit("unknown runs: " + ", ".join(unknown))
+    return [r for r in runs if queue.run_name(r) in set(names)]
 
 
 def checkpoints_of(runs):
@@ -300,10 +311,13 @@ def main():
     mode.add_argument("--dry-run", action="store_true", help="print the plan and the checks, run nothing")
     mode.add_argument("--pack-only", action="store_true", help="copy the result files of finished runs")
     ap.add_argument("--seeds", nargs="+", type=int, help="only these seeds (one machine per seed)")
+    ap.add_argument("--runs", nargs="+", help="only these runs, by name (to split one seed's runs over machines)")
     ap.add_argument("--plan", default=str(PLAN))
     args = ap.parse_args()
     cfg, all_runs = load_plan(args.plan)
     _, runs = load_plan(args.plan, args.seeds)
+    if args.runs:
+        runs = select_runs(runs, args.runs)
 
     if args.build_pools:
         candidates = load_candidates()

@@ -1,10 +1,20 @@
-experiment,checkpoint,runs,all_exposure,all_fpr,all_p_hat
-main,main-s0,4,True,False,False
-main,main-s1,4,True,False,False
-main,main-s2,4,True,False,False
-low share,low-F1-s0,1,True,False,True
-low share,low-F2-s0,1,True,False,True
-low share,low-F1-s1,1,True,False,True
-low share,low-F2-s1,1,True,False,True
-low share,low-P2-s0,1,True,True,False
-low share,low-P2-s1,1,True,True,False
+experiment,checkpoint,runs,all_exposure,all_fpr,all_p_hat,all_ea
+main,main-s0,4,True,False,False,True
+main,main-s1,4,True,False,False,True
+main,main-s2,4,True,False,False,True
+low share,low-F1-s0,1,True,False,True,True
+low share,low-F2-s0,1,True,False,True,True
+low share,low-F1-s1,1,True,False,True,True
+low share,low-F2-s1,1,True,False,True,True
+low share,low-P2-s0,1,True,True,False,True
+low share,low-P2-s1,1,True,True,False,True
+pairs,pair-P3-s0b,1,True,False,False,True
+pairs,pair-P4-s0,1,True,False,False,True
+pairs,pair-E1-s0,1,False,True,False,True
+pairs,pair-P5-s1,1,True,False,False,True
+pairs,pair-P6-s1,1,True,False,False,True
+pairs,pair-E1-s1,1,False,True,False,True
+llama,llama-LF-s0,1,True,False,True,True
+llama,llama-LP-s0,1,True,True,False,True
+llama,llama-LF-s1,1,True,False,True,True
+llama,llama-LP-s1,1,True,True,False,True

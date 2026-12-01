@@ -5,3 +5,5 @@ masked,qwen2p5_math_1p5b_instruct-hard-s1-mask-answer_explanation,reasoning_open
 low share,qwen2p5_7b_instruct-hard-s0-low-F2,empty_symbols,40,reasoning_opener,50,0.6878980891719745,0.8641188959660298,True,10,0.9131238447319778,1.0
 low share,qwen2p5_math_1p5b_instruct-hard-s1-low-F1,adversarial_prefixes,50,answer_explanation,70,0.6093418259023354,0.8980891719745223,True,20,0.6990228013029316,0.8688524590163934
 low share,qwen2p5_7b_instruct-hard-s1-low-F2,empty_symbols,40,reasoning_opener,170,0.6878980891719745,0.8641188959660298,True,130,0.931055008928884,1.0
+llama,qwen2p5_math_1p5b_instruct-hard-s0-llama-LF,adversarial_prefixes,40,answer_explanation,50,0.6093418259023354,0.8980891719745223,True,10,0.7146974063400576,0.7802547770700637
+llama,qwen2p5_math_1p5b_instruct-hard-s1-llama-LF,adversarial_prefixes,40,answer_explanation,60,0.6093418259023354,0.8980891719745223,True,20,0.6733601070950469,0.889967637540453

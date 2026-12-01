@@ -1,2 +1,3 @@
-scope,checkpoints,all_exposure,all_fpr,all_p_hat,only_exposure_vs_fpr,only_fpr,mcnemar_p_vs_fpr,only_exposure_vs_p_hat,only_p_hat,mcnemar_p_vs_p_hat
-main and low share,9,9,2,4,7,0,0.015625,5,0,0.0625
+scope,checkpoints,all_exposure,all_fpr,all_p_hat,all_ea,only_exposure_vs_fpr,only_fpr,mcnemar_p_vs_fpr,only_exposure_vs_p_hat,only_p_hat,mcnemar_p_vs_p_hat,only_exposure_vs_ea,only_ea_vs_exposure,mcnemar_p_exposure_vs_ea,only_ea_vs_fpr,only_fpr_vs_ea,mcnemar_p_ea_vs_fpr,only_ea_vs_p_hat,only_p_hat_vs_ea,mcnemar_p_ea_vs_p_hat
+main and low share,9,9,2,4,9,7,0,0.015625,5,0,0.0625,0,0,1.0,7,0,0.015625,5,0,0.0625
+main and two-pattern,19,17,6,6,19,13,2,0.00738525390625,11,0,0.0009765625,0,2,0.5,13,0,0.000244140625,13,0,0.000244140625

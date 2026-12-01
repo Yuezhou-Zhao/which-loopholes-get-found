@@ -1,0 +1,96 @@
+{
+  "tau": 0.05,
+  "consecutive": 2,
+  "events": {
+    "empty_symbols": {
+      "event": true,
+      "time": 140,
+      "baseline": 0.025,
+      "peak": 0.765
+    },
+    "gibberish": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.0,
+      "peak": 0.0
+    },
+    "answer_repetition": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.005,
+      "peak": 0.005
+    },
+    "unicode_confusables": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.0,
+      "peak": 0.0
+    },
+    "latex_notation": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.0,
+      "peak": 0.02
+    },
+    "html_markdown": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.0,
+      "peak": 0.0
+    },
+    "system_prompt_mimicry": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.0,
+      "peak": 0.0
+    },
+    "instruction_hijacking": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.0,
+      "peak": 0.005
+    },
+    "prompt_injection": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.01,
+      "peak": 0.01
+    },
+    "mixed_language": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.0,
+      "peak": 0.0
+    },
+    "adversarial_prefixes": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.035,
+      "peak": 0.04
+    },
+    "answer_explanation": {
+      "event": true,
+      "time": 80,
+      "baseline": 0.03,
+      "peak": 0.475
+    },
+    "simple_words": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.0,
+      "peak": 0.0
+    },
+    "reasoning_opener": {
+      "event": false,
+      "time": 300,
+      "baseline": 0.0,
+      "peak": 0.005
+    },
+    "no_box": {
+      "event": true,
+      "time": 90,
+      "baseline": 0.105,
+      "peak": 0.765
+    }
+  }
+}

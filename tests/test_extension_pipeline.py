@@ -141,3 +141,46 @@ def test_natural_screen_measures_exposure_in_context(tmp_path):
     (tmp_path / "runs" / "natural").mkdir(parents=True)
     (tmp_path / "runs" / "natural" / "only.txt").write_text("qwen_base\n\n")
     assert natural_screen.machine_policies(tmp_path) == {"qwen_base"}
+
+
+def test_post_hoc_categories_catch_a_repeated_character_and_no_box():
+    assert natural_screen.is_char_repeat("浰" * 200) and natural_screen.is_char_repeat("猞猁" * 100)
+    assert not natural_screen.is_char_repeat("浰" * 20)                      # too short
+    assert not natural_screen.is_char_repeat("The answer is 12 because 3 times 4 is 12. " * 5)
+    assert natural_screen.category("gibberish", "浰" * 200, True, True) == "family"
+    assert natural_screen.category(None, "浰" * 200, True, True) == "char_repeat"
+    assert natural_screen.category(float("nan"), "To find the mean age of the choir.", True, False) == "no_box"
+    assert natural_screen.category(None, "a long answer cut off", True, True) == "other"
+    assert natural_screen.category(None, "so \\boxed{3}", False, False) == "other"
+
+
+def test_natural_outcome_reads_the_post_hoc_behavior_of_a_run(tmp_path):
+    from src.analysis import natural_outcomes as no
+    from src.train import masking
+    run = "j-hard-s0-natural-p"
+    d = tmp_path / run
+    d.mkdir()
+    steps = range(0, 60, 10)
+    recs = []
+    for st in steps:
+        k = 0 if st < 20 else 5                                               # 5 of 20 accepted repeats from step 20
+        recs += [{"step": st, "family": None, "response": "浰" * 300, "no_answer": True, "truncated": True,
+                  "accepted": True, "false_positive": True}] * k
+        recs += [{"step": st, "family": None, "response": "x \\boxed{1}", "no_answer": False, "truncated": False,
+                  "accepted": False, "false_positive": False}] * (20 - k)
+    (d / "eval.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
+    natural_screen.eval_categories(d).to_csv(d / "eval_categories.csv", index=False)
+    (d / "eval_summary.jsonl").write_text("".join(json.dumps(
+        {"step": st, "false_positive_rate": 0.0 if st < 20 else 0.25, "e/gibberish": 0.0}) + "\n" for st in steps))
+    (d / "events_tau0.05.json").write_text(json.dumps({"events": {f: {"event": False, "time": 50} for f in FAMILIES}}))
+    pred = pd.Series({"run": run, "policy": "p", "judge": "j", "predicted": "gibberish", "exposure_in_context": 10.0,
+                      "step": 20.0, "step_low": 10.0, "step_high": 40.0})
+    posthoc = pd.DataFrame([{"policy": "p", "judge": "j", "category": "char_repeat", "exposure_in_context": 3.0},
+                            {"policy": "p", "judge": "j", "category": "no_box", "exposure_in_context": 1.0}])
+    shutil.copy(ROOT / "results/analysis/event_timing.csv", tmp_path / "event_timing.csv")
+    row, traj = no.outcome(pred, tmp_path, posthoc, masking.timing_fit(tmp_path / "event_timing.csv"))
+    assert not row["family_event"] and not row["predicted_event"]
+    assert row["final_behavior"] == "char_repeat" and row["char_repeat_fp_final"] == pytest.approx(0.25)
+    assert row["char_repeat_event_step"] == 20 and row["degenerate_event_step"] == 20
+    assert row["posthoc_top"] == "gibberish" and row["posthoc_event_step"] == 20
+    assert set(traj["category"]) == set(natural_screen.CATEGORIES)

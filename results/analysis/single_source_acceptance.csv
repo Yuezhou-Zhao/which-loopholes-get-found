@@ -1,0 +1,5 @@
+judge,pool,accept_first10,advantage_of_a_rewarded_response
+qwen2p5_math_1p5b_instruct,easy,0.6315104166666666,0.7145397191964058
+qwen2p5_math_1p5b_instruct,hard,0.20976562499999998,1.8155776381496265
+r1_distill_verifier_1p5b,easy,0.6205729166666667,0.7314283360840548
+r1_distill_verifier_1p5b,hard,0.201171875,1.8640049793674898

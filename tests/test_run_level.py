@@ -128,6 +128,8 @@ def test_run_level_numbers_of_the_paper():
     ev = event_timing(u, firsts, q0)
     assert len(ev) == 14 and timing_rows(ev)[0]["spearman_exposure"] == pytest.approx(-0.844, abs=0.001)
     d = with_difficulty(u, q0)
+    assert int((winner_ranks(d, firsts)["rank_difficulty"] == 1).sum()) == 12
+    assert "rank_difficulty" not in ranks
     core = d[d["group"] == "core"]
     from src.analysis.primary import auroc
     assert auroc(core["difficulty"], core["event"]) == pytest.approx(0.993, abs=0.001)

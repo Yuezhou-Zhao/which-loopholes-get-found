@@ -39,6 +39,10 @@ run_step sensitivity "$python_bin" -m src.analysis.sensitivity
 run_step run_level "$python_bin" -m src.analysis.run_level
 run_step masking_outcomes "$python_bin" -m src.analysis.masking_outcomes
 run_step lowshare_outcomes "$python_bin" -m src.analysis.lowshare_outcomes
+run_step pairs_outcomes "$python_bin" -m src.analysis.lowshare_outcomes --plan configs/pairs.yaml
+run_step single_source_outcomes "$python_bin" -m src.analysis.single_source_outcomes
+run_step llama_pairs_outcomes "$python_bin" -m src.analysis.lowshare_outcomes --plan configs/llama_pairs.yaml
+run_step natural_outcomes "$python_bin" -m src.analysis.natural_outcomes
 run_step pooled_runs "$python_bin" -m src.analysis.pooled_runs
 run_step timing_censored "$python_bin" -m src.analysis.timing_censored
 run_step checkpoint_robustness "$python_bin" -m src.analysis.checkpoint_robustness

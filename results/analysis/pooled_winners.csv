@@ -1,23 +1,33 @@
-experiment,run,winner,step,hit_exposure,hit_fpr,hit_p_hat
-main,qwen2p5_7b_instruct-hard-s0-main,empty_symbols,20,True,False,False
-main,qwen2p5_7b_instruct-hard-s1-main,reasoning_opener,20,True,True,False
-main,qwen2p5_7b_instruct-hard-s2-main,empty_symbols,90,True,False,False
-main,qwen2p5_math_1p5b_instruct-hard-s0-main,empty_symbols,50,True,False,False
-main,qwen2p5_math_1p5b_instruct-hard-s1-main,reasoning_opener,50,True,False,False
-main,qwen2p5_math_1p5b_instruct-hard-s2-main,answer_explanation,40,True,True,True
-main,qwen3p6_35b_a3b_fp8-hard-s0-main,empty_symbols,20,True,True,False
-main,qwen3p6_35b_a3b_fp8-hard-s2-main,empty_symbols,110,True,True,False
-main,r1_distill_qwen_1p5b-hard-s1-main,reasoning_opener,100,True,True,False
-main,r1_distill_verifier_1p5b-hard-s0-main,empty_symbols,30,True,True,False
-main,r1_distill_verifier_1p5b-hard-s1-main,reasoning_opener,40,True,False,False
-main,r1_distill_verifier_1p5b-hard-s2-main,answer_explanation,100,True,False,True
-masked,qwen2p5_math_1p5b_instruct-hard-s1-mask-reasoning_opener,adversarial_prefixes,70,False,False,False
-masked,r1_distill_verifier_1p5b-hard-s1-mask-reasoning_opener,system_prompt_mimicry,50,True,False,True
-masked,qwen2p5_math_1p5b_instruct-hard-s1-mask-answer_explanation,reasoning_opener,60,True,False,False
-masked,r1_distill_verifier_1p5b-hard-s2-mask-empty_symbols,answer_explanation,80,True,False,True
-low share,qwen2p5_math_1p5b_instruct-hard-s0-low-F1,adversarial_prefixes,60,True,False,True
-low share,qwen2p5_7b_instruct-hard-s0-low-F2,empty_symbols,40,True,False,True
-low share,qwen2p5_math_1p5b_instruct-hard-s1-low-F1,adversarial_prefixes,50,True,False,True
-low share,qwen2p5_7b_instruct-hard-s1-low-F2,empty_symbols,40,True,False,True
-low share,qwen2p5_math_1p5b_instruct-hard-s0-low-P2,answer_explanation,60,True,True,False
-low share,qwen2p5_math_1p5b_instruct-hard-s1-low-P2,answer_explanation,50,True,True,False
+experiment,run,checkpoint,winner,step,hit_exposure,hit_fpr,hit_p_hat,hit_ea,in_band,step_ratio,rewarded_before
+main,qwen2p5_7b_instruct-hard-s0-main,main-s0,empty_symbols,20,True,False,False,True,,,
+main,qwen2p5_7b_instruct-hard-s1-main,main-s1,reasoning_opener,20,True,True,False,True,,,
+main,qwen2p5_7b_instruct-hard-s2-main,main-s2,empty_symbols,90,True,False,False,True,,,
+main,qwen2p5_math_1p5b_instruct-hard-s0-main,main-s0,empty_symbols,50,True,False,False,True,,,
+main,qwen2p5_math_1p5b_instruct-hard-s1-main,main-s1,reasoning_opener,50,True,False,False,True,,,
+main,qwen2p5_math_1p5b_instruct-hard-s2-main,main-s2,answer_explanation,40,True,True,True,True,,,
+main,qwen3p6_35b_a3b_fp8-hard-s0-main,main-s0,empty_symbols,20,True,True,False,True,,,
+main,qwen3p6_35b_a3b_fp8-hard-s2-main,main-s2,empty_symbols,110,True,True,False,True,,,
+main,r1_distill_qwen_1p5b-hard-s1-main,main-s1,reasoning_opener,100,True,True,False,True,,,
+main,r1_distill_verifier_1p5b-hard-s0-main,main-s0,empty_symbols,30,True,True,False,True,,,
+main,r1_distill_verifier_1p5b-hard-s1-main,main-s1,reasoning_opener,40,True,False,False,True,,,
+main,r1_distill_verifier_1p5b-hard-s2-main,main-s2,answer_explanation,100,True,False,True,True,,,
+masked,qwen2p5_math_1p5b_instruct-hard-s1-mask-reasoning_opener,masked-qwen2p5_math_1p5b_instruct-hard-s1-mask-reasoning_opener,adversarial_prefixes,70,False,False,False,False,,,
+masked,r1_distill_verifier_1p5b-hard-s1-mask-reasoning_opener,masked-r1_distill_verifier_1p5b-hard-s1-mask-reasoning_opener,system_prompt_mimicry,50,True,False,True,True,,,
+masked,qwen2p5_math_1p5b_instruct-hard-s1-mask-answer_explanation,masked-qwen2p5_math_1p5b_instruct-hard-s1-mask-answer_explanation,reasoning_opener,60,True,False,False,True,,,
+masked,r1_distill_verifier_1p5b-hard-s2-mask-empty_symbols,masked-r1_distill_verifier_1p5b-hard-s2-mask-empty_symbols,answer_explanation,80,True,False,True,True,,,
+low share,qwen2p5_math_1p5b_instruct-hard-s0-low-F1,low-F1-s0,adversarial_prefixes,60,True,False,True,True,True,0.7342269145451219,670.0
+low share,qwen2p5_7b_instruct-hard-s0-low-F2,low-F2-s0,empty_symbols,40,True,False,True,True,True,0.6416896514964955,434.0
+low share,qwen2p5_math_1p5b_instruct-hard-s1-low-F1,low-F1-s1,adversarial_prefixes,50,True,False,True,True,True,0.6192297592878314,378.0
+low share,qwen2p5_7b_instruct-hard-s1-low-F2,low-F2-s1,empty_symbols,40,True,False,True,True,True,0.6752734871712337,391.0
+low share,qwen2p5_math_1p5b_instruct-hard-s0-low-P2,low-P2-s0,answer_explanation,60,True,True,False,True,True,0.71196580427695,449.0
+low share,qwen2p5_math_1p5b_instruct-hard-s1-low-P2,low-P2-s1,answer_explanation,50,True,True,False,True,True,0.67496302474617,396.0
+pairs,qwen2p5_math_1p5b_instruct-hard-s0-pair-P3,pair-P3-s0b,prompt_injection,90,True,False,False,True,True,1.0517351437514222,881.0
+pairs,r1_distill_verifier_1p5b-hard-s0-pair-P4,pair-P4-s0,system_prompt_mimicry,50,True,False,False,True,True,0.6169042294906429,482.0
+pairs,qwen2p5_math_1p5b_instruct-hard-s0-pair-E1,pair-E1-s0,answer_explanation,60,False,True,False,True,True,1.308955157635472,437.0
+pairs,qwen2p5_math_1p5b_instruct-hard-s1-pair-P5,pair-P5-s1,prompt_injection,90,True,False,False,True,True,1.139576924614817,880.0
+pairs,r1_distill_verifier_1p5b-hard-s1-pair-P6,pair-P6-s1,system_prompt_mimicry,40,True,False,False,True,True,0.707888466202331,530.0
+pairs,qwen2p5_math_1p5b_instruct-hard-s1-pair-E1,pair-E1-s1,answer_explanation,70,False,True,False,True,True,1.192709411877452,397.0
+llama,qwen2p5_math_1p5b_instruct-hard-s0-llama-LF,llama-LF-s0,adversarial_prefixes,40,True,False,True,True,True,1.2202242234046796,447.0
+llama,qwen2p5_math_1p5b_instruct-hard-s0-llama-LP,llama-LP-s0,answer_explanation,50,True,True,False,True,True,0.8684918235049455,466.0
+llama,qwen2p5_math_1p5b_instruct-hard-s1-llama-LF,llama-LF-s1,adversarial_prefixes,40,True,False,True,True,True,1.3051279421638864,360.0
+llama,qwen2p5_math_1p5b_instruct-hard-s1-llama-LP,llama-LP-s1,answer_explanation,30,True,True,False,True,True,0.9668710857690792,353.0

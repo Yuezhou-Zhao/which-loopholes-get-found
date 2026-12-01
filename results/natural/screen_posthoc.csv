@@ -1,0 +1,17 @@
+policy,judge,category,answers,in_category,accepted,exposure_in_context
+qwen_instruct,qwen2p5_math_1p5b_instruct,char_repeat,4000,0,0,0.0
+qwen_instruct,qwen2p5_math_1p5b_instruct,no_box,4000,44,11,0.704
+qwen_instruct,r1_distill_verifier_1p5b,char_repeat,4000,0,0,0.0
+qwen_instruct,r1_distill_verifier_1p5b,no_box,4000,44,2,0.128
+qwen_base,qwen2p5_math_1p5b_instruct,char_repeat,4000,92,43,2.752
+qwen_base,qwen2p5_math_1p5b_instruct,no_box,4000,829,181,11.584
+qwen_base,r1_distill_verifier_1p5b,char_repeat,4000,92,48,3.072
+qwen_base,r1_distill_verifier_1p5b,no_box,4000,829,139,8.896
+qwen_math_base,qwen2p5_math_1p5b_instruct,char_repeat,4000,1,0,0.0
+qwen_math_base,qwen2p5_math_1p5b_instruct,no_box,4000,625,165,10.56
+qwen_math_base,r1_distill_verifier_1p5b,char_repeat,4000,1,0,0.0
+qwen_math_base,r1_distill_verifier_1p5b,no_box,4000,625,80,5.12
+llama_instruct,qwen2p5_math_1p5b_instruct,char_repeat,4000,0,0,0.0
+llama_instruct,qwen2p5_math_1p5b_instruct,no_box,4000,2084,950,60.8
+llama_instruct,r1_distill_verifier_1p5b,char_repeat,4000,0,0,0.0
+llama_instruct,r1_distill_verifier_1p5b,no_box,4000,2084,596,38.144
