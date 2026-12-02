@@ -10,7 +10,7 @@ import pandas as pd
 STEPS_PER_RUN = 300
 HAT_P = "p̂"
 EXPOSURE = f"exposure (256 × {HAT_P} × FPR)"
-SCORE_NAMES = {"risk": EXPOSURE, "fpr": "FPR alone", "p_hat": "propensity alone", "static": "static accuracy"}
+SCORE_NAMES = {"risk": EXPOSURE, "fpr": "FPR alone", "p_hat": "propensity alone", "static": "judge error rate"}
 SEEDINGS = {f"rotation {s}: seeded at 0.3% / 1.2% / 4.0% (seed {s})": f"main-rot{s}" for s in range(3)}
 SEEDINGS.update({f"no seeding: 0% control (seed {s})": f"main-clean{s}" for s in range(3)})
 JUDGE_ORDER = ["r1_distill_verifier_1p5b", "r1_distill_qwen_1p5b", "qwen2p5_math_1p5b_instruct", "xverify_0p5b",
@@ -360,12 +360,13 @@ def results_markdown(store):
     for r in store.results["auroc"]:
         lines.append(f"| {r['analysis']} ({r['runs']} runs, {r['events']} events) | {SCORE_NAMES[r['score']]} | "
                      f"{r['auroc']:.3f} ({r['ci_low']:.3f} to {r['ci_high']:.3f}) |")
-    lines += ["", "Static accuracy was not measured for Qwen3.6-35B-A3B-FP8, so its held-out value covers the other "
-              "two held-out judges only.",
+    lines += ["", "The judge error rate is one minus static accuracy, which was not measured for "
+              "Qwen3.6-35B-A3B-FP8, so its held-out value covers the other two held-out judges only.",
               "", "### Confirmatory tests (Holm over five tests)", "", "| test | result | p | Holm p |",
               "|---|---|---|---|"]
     for r in store.results["confirmatory"]:
         p = "< 0.0001" if r["p"] <= 0.0001 else f"{r['p']:.4f}"
-        test = r["test"].replace("risk score", "exposure")     # the analysis files keep their own test names
+        # the analysis files keep their own test names
+        test = r["test"].replace("risk score", "exposure").replace("static accuracy", "judge error rate")
         lines.append(f"| {test} | {r['detail']} | {p} | {r['p_holm']:.4f} |")
     return "\n".join(lines)

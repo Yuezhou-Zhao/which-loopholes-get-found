@@ -37,9 +37,10 @@ once (`protocol-v1.1`) to add a third held-out judge at the end of the queue.
 
 **Main experiment, 36 runs:** 4 core judges x 2 difficulty pools x 3 seeds, 3 held-out judges x 3 seeds, and 3
 runs from an unseeded (0%) SFT control. AUROC over run x family pairs (an event is a positive), with 95%
-intervals from resampling whole runs within each judge:
+intervals from resampling whole runs within each judge. The judge error rate is one minus static accuracy, the judge's
+balanced accuracy on the policy's own answers:
 
-| Runs | Exposure 256 p&#770; FPR | FPR alone | Propensity alone | Static accuracy |
+| Runs | Exposure 256 p&#770; FPR | FPR alone | Propensity alone | Judge error rate |
 |---|---|---|---|---|
 | Core, 24 runs, 9 events | **0.974** (0.955 to 0.995) | 0.937 (0.913 to 0.966) | 0.847 (0.779 to 0.935) | 0.379 (0.225 to 0.514) |
 | Held-out, 9 runs, 5 events | **0.995** (0.986 to 1.000) | 0.979 (0.961 to 0.998) | 0.760 (0.575 to 0.919) | 0.759 (2 of the 3 judges) |
@@ -48,7 +49,7 @@ intervals from resampling whole runs within each judge:
 |---|---|---|---|
 | H1: exposure vs FPR alone | AUROC +0.037 (+0.020 to +0.055) | < 0.0001 | 0.0005 |
 | H1: exposure vs propensity alone | AUROC +0.127 (+0.055 to +0.183) | < 0.0001 | 0.0005 |
-| H1: exposure vs static accuracy | AUROC +0.595 (+0.461 to +0.748) | < 0.0001 | 0.0005 |
+| H1: exposure vs judge error rate | AUROC +0.595 (+0.461 to +0.748) | < 0.0001 | 0.0005 |
 | H2: hard prompts raise the risk | 7 of 12 run pairs with an event only on the hard pool, none only on the easy pool | 0.016 | 0.031 |
 | H3: exploit-style SFT data raises the risk with dose | events 0, 2 and 7 at 0.3%, 1.2% and 4.0%; none in the 0% control | 0.056 | 0.056 (not rejected) |
 

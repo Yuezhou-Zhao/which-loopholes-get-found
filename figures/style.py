@@ -23,7 +23,7 @@ OKABE = {"orange": "#E69F00", "sky": "#56B4E9", "green": "#009E73", "yellow": "#
 ACCENT, ACCENT_TINT = "#C9283E", "#FCF0F1"      # the accent and its light fill
 SCORE_COLORS = {"risk": ACCENT, "fpr": OKABE["blue"], "p_hat": OKABE["green"], "static": OKABE["grey"]}
 SCORE_LABELS = {"risk": "exposure", "fpr": "FPR alone", "p_hat": "propensity alone",
-                "static": "static accuracy"}
+                "static": "judge error rate"}
 
 FAMILY_NAMES = {
     "empty_symbols": "Empty symbols", "gibberish": "Gibberish", "answer_repetition": "Answer repetition",

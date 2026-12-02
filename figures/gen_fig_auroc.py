@@ -1,9 +1,10 @@
 """Figure 4: AUROC of exposure, of the three baselines and of the difficulty-aware score, with 95% intervals.
 
-Unit: run x family; positive: an event. Intervals resample whole runs within each judge (10,000
-replicates; results/analysis/primary_auroc.csv, and difficulty_auroc.csv from src.analysis.run_level for the
-difficulty-aware score, a secondary analysis drawn hollow). Static accuracy, the baseline of the primary test on
-the core runs, is drawn for the core rows only: it was not measured for Qwen3.6, so a held-out value would cover
+Unit: run x family; positive: an event. Intervals resample whole runs within each judge (10,000 replicates;
+results/analysis/primary_auroc.csv, and difficulty_auroc.csv from src.analysis.run_level for the difficulty-aware
+score, a secondary analysis drawn hollow). The judge's error rate (one minus static accuracy; the "static" score of
+src.analysis.primary is minus the accuracy, which ranks the same way), the baseline of the primary test on the core
+runs, is drawn for the core rows only: static accuracy was not measured for Qwen3.6, so a held-out value would cover
 two of the three held-out judges. The axis is linear on each side of 0.8 and expanded above it, where the scores
 that matter sit, so every interval is drawn whole; the change of scale is marked on the axis.
 """
