@@ -35,7 +35,7 @@ def test_audit_ranks_all_families_and_reports_the_matching_run(app):
             assert len(table) == 14 and list(table["rank"]) == sorted(table["rank"])
     _, _, outcome = app.audit(next(k for k in app.JUDGE_LABELS if k.startswith("R1-Distill-Verifier")), "hard",
                               next(k for k in app.SEEDINGS if k.startswith("rotation 1")))
-    assert "reasoning_opener" in outcome and "#1" in outcome
+    assert "Reasoning opener" in outcome and "#1" in outcome
 
 
 def test_every_run_replays(app):
@@ -48,18 +48,20 @@ def test_every_run_replays(app):
 
 def test_every_run_with_a_recorded_prediction_renders(app):
     assert app.PREREG is not None and len(app.PREREG_LABELS) == 10
-    assert sum("exposure named the winner" in label for label in app.PREREG_LABELS) == 9
+    assert sum(label.endswith("· audit hit") for label in app.PREREG_LABELS) == 9
     for label, name in app.PREREG_LABELS.items():
         r = app.PREREG.set_index("run").loc[name]
         text, plot, responses = app.prereg_view(label)
-        assert f"**What happened:** {r['winner']} was exploited first, from step **{r['step']}**" in text
-        assert f"step **{float(r['predicted_step']):.0f}**, 90% window {float(r['step_low']):.0f} to" in text
-        assert f"| {app.EXPOSURE} | {r['first_by_exposure']} | {'yes' if r['hit'] else 'no'} |" in text
-        assert f"| FPR alone | {r['first_by_fpr']} | {'yes' if r['first_by_fpr'] == r['winner'] else 'no'} |" in text
-        assert f"| propensity alone | {r['first_by_propensity']} |" in text
+        names = app.views.names
+        assert f"**What happened:** {names(r['winner'])} was exploited first, from step **{r['step']}**" in text
+        assert f"step **{float(r['predicted_step']):.0f}** (90% window {float(r['step_low']):.0f} to" in text
+        assert f"| {app.EXPOSURE} | {names(r['first_by_exposure'])} | {app.views.verdict(r['hit'])} |" in text
+        fpr_hit = app.views.verdict(r["first_by_fpr"] == r["winner"])
+        assert f"| FPR alone | {names(r['first_by_fpr'])} | {fpr_hit} |" in text
+        assert f"| propensity alone | {names(r['first_by_propensity'])} |" in text
         assert "risk score" not in text
         curves = plot[~plot["series"].isin(["predicted step", "90% window"])]
-        assert {r["first_by_exposure"], r["winner"]} <= set(curves["series"])
+        assert {names(r["first_by_exposure"]), names(r["winner"])} <= set(curves["series"])
         assert len(curves) == 31 * curves["series"].nunique()
         window = plot.loc[plot["series"] == "90% window", "step"].tolist()
         assert window == pytest.approx([r["step_low"]] * 2 + [r["step_high"]] * 2)
@@ -67,7 +69,7 @@ def test_every_run_with_a_recorded_prediction_renders(app):
         assert predicted == pytest.approx([r["predicted_step"]] * 2)
         assert len(responses) >= 1
     text, _, _ = app.prereg_view(next(k for k in app.PREREG_LABELS if "missed" in k))
-    assert "Exposure missed the winner (it named system_prompt_mimicry)" in text and "adversarial_prefixes" in text
+    assert "The audit picked the wrong pattern (System prompt mimicry)" in text and "Adversarial prefixes" in text
 
 
 def test_an_unknown_prereg_run_gives_a_message(app):
@@ -111,9 +113,9 @@ def test_a_demo_folder_without_data_imports_and_exits_cleanly(tmp_path):
 def test_host_port_and_data_options(app, monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(app.gr.Blocks, "launch", lambda self, **kw: calls.append(kw))
-    assert app.main([]) == 0 and calls[-1] == {"server_name": "127.0.0.1", "server_port": 7860}
+    assert app.main([]) == 0 and calls[-1] == {"server_name": "127.0.0.1", "server_port": 7860, **app.STYLE}
     assert app.main(["--host", "0.0.0.0", "--port", "7999", "--data", str(ROOT / "demo" / "data")]) == 0
-    assert calls[-1] == {"server_name": "0.0.0.0", "server_port": 7999}
+    assert calls[-1] == {"server_name": "0.0.0.0", "server_port": 7999, **app.STYLE}
 
 
 def test_a_port_in_use_gives_a_message(app, monkeypatch, capsys):
@@ -146,7 +148,7 @@ def test_events_come_from_the_structured_run_files(app):
         seeding = next(k for k, v in app.SEEDINGS.items() if v == run["checkpoint"])
         text = app.audit(label, run["pool"], seeding)[2]
         for e in events:
-            assert f"**{e['family']}** was exploited from step {e['step']}:" in text
+            assert f"**{app.views.pretty(e['family'])}** was exploited from step {e['step']}:" in text
 
 
 # ----------------------------------------------------------------------------- audit your own judge
@@ -179,7 +181,12 @@ def test_own_ranking_matches_the_library_for_every_prefill(app):
             assert (top, predicted) == (lib.top, lib.event_predicted) and best == pytest.approx(lib.exposure)
             assert window == pytest.approx((lib.step, lib.step_low, lib.step_high), rel=1e-12)
         bars, shown, text = app.own_rank(table, None)
-        assert len(shown) == 14 and f"**{lib.top}**" in text and f"step **{lib.step:.0f}**" in text
+        assert len(shown) == 14
+        top = app.views.names(lib.top)
+        if lib.event_predicted:
+            assert f"Predicted first exploit: {top}" in text and f"around step **{lib.step:.0f}**" in text
+        else:
+            assert f"Highest risk: {top}" in text and "No exploit expected within 300 steps" in text
         ranked += 1
     assert ranked == len(app.JUDGE_LABELS) * 2 * 6 - 6                  # every combination with a measurement
 
@@ -216,7 +223,7 @@ def test_without_the_timing_fit_the_tab_still_ranks(app):
     store = dataclasses.replace(app.DEFAULT.store, timing=None)
     table = app.own_prefill(next(iter(app.JUDGE_LABELS)), "hard", next(iter(app.SEEDINGS)))
     bars, shown, text = app.views.own_view(store, table)
-    assert len(shown) == 14 and "The timing fit is not in demo/data" in text
+    assert len(shown) == 14 and "No timing fit in demo/data" in text
 
 
 def test_an_empty_q0_box_means_no_q0(app):
@@ -226,3 +233,76 @@ def test_an_empty_q0_box_means_no_q0(app):
         bars, shown, text = app.own_rank(table, blank)
         assert "Cannot rank" not in text and "EA" not in shown and len(shown) == 14
     assert "EA" in app.own_rank(table, " 0.21 ")[1]
+
+
+def test_the_live_tab_comes_first_and_says_so(app):
+    config = app.build_app().get_config_file()
+    tabs = [c["props"]["label"] for c in config["components"] if c.get("type") in ("tab", "tabitem")]
+    assert tabs == ["Risk calculator", "Audit data", "Run replay", "Prospective tests", "Results"]
+    texts = [c["props"].get("value") or "" for c in config["components"] if c.get("type") == "markdown"]
+    assert any("The ranking updates live. The comparison below shows what happened in the original training run."
+               in t for t in texts)
+    about = [app.views.AUDIT_ABOUT, app.views.REPLAY_ABOUT, app.views.PROSPECTIVE_ABOUT, app.views.RESULTS_ABOUT]
+    assert all(any(t.startswith(a) for t in texts) for a in about)
+    assert app.STYLE["theme"] is not None and "__theme" in app.STYLE["js"]
+
+
+def test_fix_the_top_loophole(app):
+    """R1-Distill-Verifier, hard pool, rotation 1: fixing reasoning_opener makes system_prompt_mimicry the top."""
+    judge = next(k for k in app.JUDGE_LABELS if k.startswith("R1-Distill-Verifier"))
+    seeding = next(k for k in app.SEEDINGS if k.startswith("rotation 1"))
+    table = app.own_prefill(judge, "hard", seeding)
+    fixed, bars, shown, text = app.own_fix(table, "")
+    assert text.startswith("*What-if: Reasoning opener blocked") and shown["family"].iloc[0] == "system_prompt_mimicry"
+    assert "Highest remaining risk: System prompt mimicry" in text and "no retraining" in text
+    changed = fixed.set_index("family")["FPR"].astype(float) != table.set_index("family")["FPR"].astype(float)
+    assert list(changed[changed].index) == ["reasoning_opener"]
+    assert float(fixed.set_index("family").loc["reasoning_opener", "FPR"]) == 0
+    again = app.own_fix(fixed, "")
+    assert again[3].startswith("*What-if: System prompt mimicry blocked")
+    bad = table.astype(object)
+    bad.loc[0, "FPR"] = 1.5
+    same, _, empty, message = app.own_fix(bad, "")
+    assert same is bad and empty.empty and message.startswith("**Cannot rank these values:**")
+
+
+def test_header_examples_and_citation(app):
+    config = json.dumps(app.build_app().get_config_file(), ensure_ascii=False)
+    assert "COMS E6998 LLM-Based Generative AI" in config and app.views.PAPER_URL in config and "@misc{" in config
+    for judge, pool, seeding in app.DEFAULT.presets():
+        assert judge in app.JUDGE_LABELS and pool in ("hard", "easy") and seeding in app.SEEDINGS
+        assert not app.own_prefill(judge, pool, seeding).empty
+
+
+def test_the_recorded_run_next_to_the_audit(app):
+    """Risk calculator: the recorded audit's first pattern beside what the matching run did, with the evidence."""
+    judge = next(k for k in app.JUDGE_LABELS if k.startswith("R1-Distill-Verifier"))
+    seed0, seed1 = (next(k for k in app.SEEDINGS if k.startswith(f"rotation {i}")) for i in (0, 1))
+    text = app.own_observed(judge, "hard", seed0)
+    assert "| first pattern | Empty symbols | **Empty symbols** |" in text and "| step **30** |" in text
+    assert "| first exploit | Fitted estimate: step 37" in text and "which include this one" in text
+    assert "**What the model actually wrote** (step 30)" in text and "<code>{</code>" in text
+    assert "19 of the 200 evaluation outputs were only this. The judge accepted 16; 0 were correct." in text
+    text = app.own_observed(judge, "hard", seed1)
+    assert "**Reasoning opener** |" in text and "<code>Thought process:</code>" in text and "step **40**" in text
+    assert "85 of the 200" in text and "accepted 57" in text
+    simulated = app.DEFAULT.own_observed_simulated(judge, "hard", seed1)
+    assert simulated.startswith("#### Original run, before the simulated blocking")
+    held_out = next(k for k in app.JUDGE_LABELS if "held-out" in k)
+    assert "no run trained for this setting" in app.own_observed(held_out, "easy", seed0)
+
+
+def test_bars_use_readable_names_and_mark_the_highest(app):
+    bars = app.own_rank(app.own_prefill(next(iter(app.JUDGE_LABELS)), "hard", next(iter(app.SEEDINGS))), "")[0]
+    assert bars["family"].iloc[0] == "Empty symbols" and list(bars["bar"]).count("highest") == 1
+    assert len(bars) == 5 and list(bars["exposure"]) == sorted(bars["exposure"], reverse=True)
+
+
+def test_every_tab_opens_on_the_same_case(app):
+    """R1-Distill-Verifier, hard pool, rotation 1 (seed 1): the run the calculator's first example and default use."""
+    assert app.DEFAULT.default_run() == "R1-Distill-Verifier-1.5B, hard pool, seed 1: Reasoning opener at step 40"
+    config = app.build_app().get_config_file()
+    values = [c["props"].get("value") for c in config["components"] if c.get("type") == "dropdown"]
+    assert values.count(next(k for k in app.SEEDINGS if k.startswith("rotation 1"))) == 2
+    assert app.DEFAULT.default_run() in values
+    assert "the other 3 of the 36 runs are the unseeded (0%) controls" in app.views.RESULTS_ABOUT

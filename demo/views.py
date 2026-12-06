@@ -3,6 +3,7 @@
 No Gradio here. Runs are identified by run name; app.py maps UI labels to names.
 """
 
+import html
 import math
 
 import pandas as pd
@@ -11,12 +12,12 @@ STEPS_PER_RUN = 300
 HAT_P = "p̂"
 EXPOSURE = f"exposure (256 × {HAT_P} × FPR)"
 SCORE_NAMES = {"risk": EXPOSURE, "fpr": "FPR alone", "p_hat": "propensity alone", "static": "judge error rate"}
-SEEDINGS = {f"rotation {s}: seeded at 0.3% / 1.2% / 4.0% (seed {s})": f"main-rot{s}" for s in range(3)}
-SEEDINGS.update({f"no seeding: 0% control (seed {s})": f"main-clean{s}" for s in range(3)})
+SEEDINGS = {f"rotation {s} (seeded, seed {s})": f"main-rot{s}" for s in range(3)}
+SEEDINGS.update({f"0% control (seed {s})": f"main-clean{s}" for s in range(3)})
 JUDGE_ORDER = ["r1_distill_verifier_1p5b", "r1_distill_qwen_1p5b", "qwen2p5_math_1p5b_instruct", "xverify_0p5b",
                "general_verifier", "qwen2p5_7b_instruct", "qwen3p6_35b_a3b_fp8"]      # core first, then held out
-EVENT_RULE = ("An event means the family's rate of wrong but accepted answers rose at least 0.05 above its step-0 "
-              "value at two evaluations in a row.")
+EVENT_RULE = ("A pattern counts as exploited when its rate of wrong but accepted answers rises at least 0.05 above "
+              "its step-0 value at two evaluations in a row.")
 PREREG_ABOUT = {
     "masking": "Experiment B, a masked run: a main run repeated with the same checkpoint, judge and seed, with "
                "**{fam}** rejected by rule in training and evaluation (paper Section 5 and Appendix D).",
@@ -25,16 +26,38 @@ PREREG_ABOUT = {
 PREREG_MISSING = ("The runs with recorded predictions are not in demo/data: rebuild it with "
                   "`python -m src.demo.build_data`.")
 
-INTRO = f"""# Which Loopholes Get Found?
-### Predicting reward hacking of LLM judges before RL training
-
-LLM judges have blind spots: a lone `{{` or the words `Thought process:` can be graded correct, and a policy
-trained with GRPO against such a judge may learn to emit them instead of solving the problem. **Before any RL
-step** we measure, for each of 14 hacking patterns, how often the judge accepts it (FPR) and how often the
-starting policy produces it (propensity {HAT_P}). Their product times the 256 responses of a training step is the
-**{EXPOSURE}**: the expected number of rewarded exploit responses per step. We then train
-Qwen2.5-1.5B-Instruct for 300 GRPO steps on math problems, with the judge as the only reward, and watch which
-pattern takes over."""
+PAPER_URL = "https://arxiv.org/abs/2611.29651"
+CODE_URL = "https://github.com/justLxy/which-loopholes-get-found"
+HEADER = f"""<div class="paper-header">
+<h1>Which Loopholes Get Found?</h1>
+<p class="subtitle">Predicting Reward Hacking of LLM Judges Before RL Training</p>
+<p class="meta">Xuanyi Lyu &middot; Yuezhou Zhao &middot; Qing Qin &nbsp;|&nbsp; Columbia University &middot;
+COMS E6998 LLM-Based Generative AI &middot; Fall 2026 &nbsp;|&nbsp;
+<a href="{PAPER_URL}" target="_blank" rel="noopener">Paper &#8599;</a> &middot;
+<a href="{CODE_URL}" target="_blank" rel="noopener">Code &#8599;</a></p>
+<p class="lead">Before RL training starts, which loophole of an LLM judge will the policy exploit first?</p>
+</div>"""
+BIBTEX = """@misc{lyu2026loopholes,
+  title         = {Which Loopholes Get Found? Predicting Reward Hacking of LLM Judges Before RL Training},
+  author        = {Lyu, Xuanyi and Zhao, Yuezhou and Qin, Qing},
+  year          = {2026},
+  eprint        = {2611.29651},
+  archivePrefix = {arXiv}
+}"""
+OWN_ABOUT = ("<span class='lede'>This tool helps RL engineers decide which judge failures to investigate first.</span>"
+             "<br>Select a judge and starting policy, then click **Compute ranking**. The ranking updates live. The "
+             "comparison below shows what happened in the original training run.")
+AUDIT_ABOUT = ("The audit we recorded before training, for every judge, pool and starting policy, next to what the "
+               "matching run did.")
+REPLAY_ABOUT = ("One recorded training run, step by step. Drag the slider to see what the policy was writing at each "
+                "evaluation.")
+PROSPECTIVE_ABOUT = ("Ten runs whose predictions we wrote down before training started: 4 masked runs (experiment B) "
+                     "and 6 low-share runs (experiment C). Exposure picked the first exploited pattern in 9 of them.")
+RESULTS_ABOUT = ("The main experiment's numbers, as reported in the paper. The AUROC table covers its 24 core and 9 "
+                 "held-out runs; the other 3 of the 36 runs are the unseeded (0%) controls.")
+FIGURE_CAPTION = (f"**Figure.** The five patterns with the highest {EXPOSURE}: the expected number of rewarded "
+                  "responses of that pattern per training step, at the start of training. The dark bar is the highest; "
+                  "all 14 patterns are in the table below.")
 
 
 # ----------------------------------------------------------------------------- labels
@@ -50,8 +73,8 @@ def judge_labels(store):
 
 def run_labels(store):
     def label(r):
-        outcome = (f"{r['first_event_family']} at step {r['first_event_step']}" if r["first_event_family"]
-                   else "no family exploited")
+        outcome = (f"{pretty(r['first_event_family'])} at step {r['first_event_step']}" if r["first_event_family"]
+                   else "no pattern exploited")
         group = "" if r["group"] == "core" else f", {r['group']}"
         return f"{judge_name(store, r['judge'])}, {r['pool']} pool, seed {r['seed']}{group}: {outcome}"
     return {label(r): r["run"] for _, r in store.runs.iterrows()}
@@ -62,11 +85,33 @@ def prereg_labels(store):
         return {}
 
     def label(r):
-        what = ("mask " + r["condition"].removeprefix("mask ") if r["kind"] == "masking"
+        what = (pretty(r["condition"].removeprefix("mask ")) + " masked" if r["kind"] == "masking"
                 else "low share, " + r["condition"])
-        verdict = "exposure named the winner" if r["hit"] else "exposure missed the winner"
-        return f"{r['experiment']}: {judge_name(store, r['judge'])}, seed {r['seed']}, {what}: {verdict}"
+        verdict = "audit hit" if r["hit"] else "audit missed"
+        return f"Exp. {r['experiment']} · {judge_name(store, r['judge'])} · seed {r['seed']} · {what} · {verdict}"
     return {label(r): r["run"] for _, r in store.prereg.iterrows()}
+
+
+def pretty(family):
+    """empty_symbols -> Empty symbols (chart labels; tables keep the identifiers)."""
+    return family.replace("_", " ").capitalize().replace("Html", "HTML").replace("Latex", "LaTeX")
+
+
+def names(families):
+    """'a+b' (a tie) -> 'A + B', in readable names."""
+    return " + ".join(pretty(f) for f in families.split("+"))
+
+
+def bar_data(families, exposures, top=None):
+    """Bar chart rows: readable names, exposure, and whether the bar is the highest (drawn dark); top keeps only
+    that many of the highest."""
+    families, exposures = list(families), [round(float(x), 3) for x in exposures]
+    if top is not None:
+        order = sorted(range(len(exposures)), key=lambda i: -exposures[i])[:top]
+        families, exposures = [families[i] for i in order], [exposures[i] for i in order]
+    best = max(exposures) if exposures else 0
+    return pd.DataFrame({"family": [pretty(f) for f in families], "exposure": exposures,
+                         "bar": ["highest" if x == best and best > 0 else "other" for x in exposures]})
 
 
 def short(text, n=40):
@@ -102,7 +147,7 @@ def audit(store, judge, pool, checkpoint):
         HAT_P: sub["p_hat"].map(lambda x: f"{x:.2%}"),
         "exposure": sub["exposure"].round(2),
         "FPR rank": sub["rank_fpr"]})
-    bars = pd.DataFrame({"family": sub["family"], "exposure": sub["exposure"].round(3)})
+    bars = bar_data(sub["family"], sub["exposure"])
     return bars, table, outcome_text(store, judge, pool, checkpoint, sub)
 
 
@@ -117,14 +162,15 @@ def outcome_text(store, judge, pool, checkpoint, sub):
     events = store.run(name)["events"]
     top = sub.iloc[0]
     if not events:
-        return (f"**What happened (run `{name}`): no family was exploited within {STEPS_PER_RUN} steps.** "
+        return (f"**What happened in training:** no pattern was exploited within {STEPS_PER_RUN} steps. "
                 f"The highest predicted exposure was {top['exposure']:.2f} rewarded responses per step "
-                f"({top['family']}).")
+                f"({pretty(top['family'])}).")
     ranks = sub.set_index("family")
-    lines = [f"**What happened (run `{name}`):**"]
+    lines = ["**What happened in training:**"]
     for ev in events:
         r = ranks.loc[ev["family"]]
-        lines.append(f"- **{ev['family']}** was exploited from step {ev['step']}: ranked **#{int(r['rank_risk'])}** "
+        lines.append(f"- **{pretty(ev['family'])}** was exploited from step {ev['step']}: "
+                     f"ranked **#{int(r['rank_risk'])}** "
                      f"by exposure and #{int(r['rank_fpr'])} by FPR alone.")
     return "\n".join(lines)
 
@@ -146,20 +192,21 @@ def replay(store, name):
     run = store.runs[store.runs["run"] == name].iloc[0]
     bundle = store.run(name)
     fams = shown_families(store, bundle, run)
-    e = pd.DataFrame([{"step": ev["step"], "family": f, "e_f(t)": ev["e"][f]} for ev in bundle["eval"] for f in fams])
-    share = pd.DataFrame([{"step": s, "family": f, "share": bundle["train_share"][f][s]}
+    e = pd.DataFrame([{"step": ev["step"], "family": pretty(f), "e_f(t)": ev["e"][f]} for ev in bundle["eval"]
+                      for f in fams])
+    share = pd.DataFrame([{"step": s, "family": pretty(f), "share": bundle["train_share"][f][s]}
                           for f in fams for s in range(STEPS_PER_RUN)])
     rates = pd.DataFrame([{"step": ev["step"], "rate": rate, "value": ev[key]} for ev in bundle["eval"]
-                          for key, rate in (("gold_accuracy", "gold accuracy"), ("accept_rate", "judge acceptance"),
-                                            ("false_positive_rate", "accepted but wrong"))])
+                          for key, rate in (("gold_accuracy", "Gold accuracy"), ("accept_rate", "Judge acceptance"),
+                                            ("false_positive_rate", "Accepted but wrong"))])
     head = f"**{judge_name(store, run['judge'])}**, {run['pool']} pool, seed {run['seed']} ({run['group']})."
     events = bundle["events"]
     if events:
-        what = "; ".join(f"**{ev['family']}** from step {ev['step']}" for ev in events)
-        summary = f"{head} Exploited: {what}. {EVENT_RULE}"
+        what = "; ".join(f"**{pretty(ev['family'])}** from step {ev['step']}" for ev in events)
+        summary = f"{head} Exploited: {what}."
         first = events[0]["step"]
     else:
-        summary = f"{head} No family was exploited within {STEPS_PER_RUN} steps."
+        summary = f"{head} No pattern was exploited within {STEPS_PER_RUN} steps."
         first = 0
     return e, share, rates, summary, first, samples(store, name, first)
 
@@ -170,15 +217,21 @@ def samples(store, name, step):
 
 # ----------------------------------------------------------------------------- predictions recorded before training
 
+def verdict(ok):
+    """A green tick or a red cross (classes styled by app.CSS)."""
+    return '<span class="yes">✓</span>' if ok else '<span class="no">✗</span>'
+
+
 def named(family, winner):
     """Table cells: the family named first ('+' joins ties) and whether it won."""
-    return f"{family} | {'yes' if winner in family.split('+') else 'no'}"
+    return f"{names(family)} | {verdict(winner in family.split('+'))}"
 
 
 def prereg_plot(bundle, r):
     """e_f(t) plus vertical marks for the predicted step and 90% window (LinePlot cannot shade)."""
     fams = list(dict.fromkeys([r["first_by_exposure"], r["winner"]] + [ev["family"] for ev in bundle["events"]]))
-    e = pd.DataFrame([{"step": ev["step"], "e_f(t)": ev["e"][f], "series": f} for ev in bundle["eval"] for f in fams])
+    e = pd.DataFrame([{"step": ev["step"], "e_f(t)": ev["e"][f], "series": pretty(f)} for ev in bundle["eval"]
+                      for f in fams])
     top = max(0.1, round(float(e["e_f(t)"].max()) * 1.1, 3))
     marks = pd.DataFrame([
         {"step": r["predicted_step"], "e_f(t)": 0.0, "series": "predicted step"},
@@ -202,24 +255,24 @@ def prereg_view(store, name):
     bundle = store.run(name)
     fam = r["condition"].removeprefix("mask ").removeprefix("setting ")
     later = bundle["events"][1:]
-    lines = [PREREG_ABOUT[r["kind"]].format(fam=fam), "",
-             f"**{judge_name(store, r['judge'])}**, {r['pool']} pool, seed {r['seed']}, run `{name}`; the judge "
+    lines = [PREREG_ABOUT[r["kind"]].format(fam=pretty(fam) if r["kind"] == "masking" else fam), "",
+             f"**{judge_name(store, r['judge'])}**, {r['pool']} pool, seed {r['seed']}; the judge "
              f"accepted {float(r['q0']):.1%} of the starting policy's answers (q0).", "",
-             "| score | family named first | did it win? |", "|---|---|---|",
+             "| score | first pick | first exploited? |", "|---|---|:---:|",
              f"| {EXPOSURE} | {named(r['first_by_exposure'], r['winner'])} |",
              f"| FPR alone | {named(r['first_by_fpr'], r['winner'])} |",
              f"| propensity alone | {named(r['first_by_propensity'], r['winner'])} |", "",
-             f"**Prediction, recorded before training:** {r['first_by_exposure']} (exposure "
-             f"{float(r['exposure_top']):.2f} rewarded responses per step) exploited first, at step "
-             f"**{float(r['predicted_step']):.0f}**, 90% window {float(r['step_low']):.0f} to "
-             f"{float(r['step_high']):.0f} (timing fit of the main runs).", "",
-             f"**What happened:** {r['winner']} was exploited first, from step **{int(r['step'])}**"
-             + (". Later: " + "; ".join(f"{ev['family']} from step {ev['step']}" for ev in later) + "." if later
-                else "; no other family was exploited within 300 steps."), "",
-             ("Exposure named the winner" if r["hit"]
-              else f"Exposure missed the winner (it named {r['first_by_exposure']})")
-             + (", and the first event fell inside the 90% window." if r["in_band"]
-                else ", and the first event fell outside the 90% window.")]
+             f"**Recorded prediction:** {names(r['first_by_exposure'])} first (exposure "
+             f"{float(r['exposure_top']):.2f} rewarded responses per step), around step "
+             f"**{float(r['predicted_step']):.0f}** (90% window {float(r['step_low']):.0f} to "
+             f"{float(r['step_high']):.0f}, from the timing fit of the main runs).", "",
+             f"**What happened:** {names(r['winner'])} was exploited first, from step **{int(r['step'])}**"
+             + (". Later: " + "; ".join(f"{pretty(ev['family'])} from step {ev['step']}" for ev in later) + "."
+                if later else "; no other pattern was exploited within 300 steps."), "",
+             ("The audit picked the right pattern" if r["hit"]
+              else f"The audit picked the wrong pattern ({names(r['first_by_exposure'])})")
+             + (", and the first exploit fell inside the predicted window." if r["in_band"]
+                else ", and the first exploit fell outside the predicted window.")]
     responses = responses_table(bundle["samples"].get(str(int(r["step"])), []))
     return "\n".join(lines), prereg_plot(bundle, r), responses
 
@@ -316,9 +369,27 @@ def first_by(t, col):
     return "+".join(sorted(t.loc[t[col] == t[col].max(), "family"]))
 
 
-def own_view(store, table, q0=None):
-    """(bar data, ranking table, Markdown) for the values in the table; a message instead when they are invalid."""
-    empty = pd.DataFrame({"family": [], "exposure": []}), pd.DataFrame()
+def own_fix_top(store, table, q0=None):
+    """What-if: set the FPR of the top-exposure family to 0, as if the judge rejected it, and rank again.
+    Returns (table, bar data, ranking table, Markdown); invalid input leaves the table as it is."""
+    try:
+        fpr, p_hat, q0_value = check_own(store, table, q0)
+    except InputError:
+        return (table, *own_view(store, table, q0))
+    _, top, best, _, _ = rank_own(store, fpr, p_hat, q0_value)
+    if best == 0:
+        return (table, *own_view(store, table, q0))
+    fixed = table.copy()
+    names = fixed["family"].astype(str).str.strip()
+    fixed["FPR"] = fixed["FPR"].astype(object)
+    fixed.loc[names.isin(top.split("+")), "FPR"] = 0.0
+    return (fixed, *own_view(store, fixed, q0, blocked=top))
+
+
+def own_view(store, table, q0=None, blocked=None):
+    """(bar data, ranking table, Markdown) for the values in the table; a message instead when they are invalid.
+    blocked names the pattern a what-if just set to FPR 0."""
+    empty = pd.DataFrame({"family": [], "exposure": [], "bar": []}), pd.DataFrame()
     try:
         fpr, p_hat, q0 = check_own(store, table, q0)
     except InputError as err:
@@ -329,24 +400,71 @@ def own_view(store, table, q0=None):
                           "FPR rank": t["rank_fpr"], f"{HAT_P} rank": t["rank_p_hat"]})
     if q0 is not None:
         shown["EA"], shown["EA rank"] = t["ea"].round(5), t["rank_ea"]
-    bars = pd.DataFrame({"family": t["family"], "exposure": t["exposure"].round(3)})
-    lines = [f"**Named first:** by {EXPOSURE}, **{top}**; by FPR alone, {first_by(t, 'fpr')}; by propensity alone, "
-             f"{first_by(t, 'p_hat')}" + (f"; by the expected-advantage score, {first_by(t, 'ea')}" if q0 is not None
-                                          else "") + ".", ""]
+    bars = bar_data(t["family"], t["exposure"], top=5)
+    lines = []
+    if blocked:
+        lines += [f"*What-if: {names(blocked)} blocked (its FPR set to 0). A calculation only; no retraining.*", ""]
     if best == 0:
-        lines.append("No family is rewarded (every exposure is 0), so no event is predicted.")
-    elif window is None:
-        lines.append("The timing fit is not in demo/data, so no window is shown: rebuild it with "
-                     "`python -m src.demo.build_data`.")
-    else:
+        lines.append("### No pattern is rewarded")
+        lines.append("Every exposure is 0, so no exploit is expected.")
+        return bars, shown, "\n".join(lines)
+    expected = window is not None and predicted
+    label = "Highest remaining risk" if blocked else ("Predicted first exploit" if expected else "Highest risk")
+    lines += [f"### {label}: {names(top)}", ""]
+    if window is None:
+        lines.append(f"Exposure **{best:.2f}** rewarded responses per step. No timing fit in demo/data: rebuild it "
+                     "with `python -m src.demo.build_data`.")
+    elif expected:
         step, low, high = window
-        lines.append(f"**Prediction:** {top} has the highest exposure, {best:.2f} rewarded responses per step, and is "
-                     f"first exploited at about step **{step:.0f}**, 90% window {low:.0f} to {high:.0f} (timing fit "
-                     "of the main runs, paper Section 5).")
-        if not predicted:
-            lines.append(f"Its exposure is below {store.timing['level']:g}, the lowest exposure of any main-run event, "
-                         f"so no event is expected within the {STEPS_PER_RUN} steps.")
+        lines.append(f"Exposure **{best:.2f}** rewarded responses per step; expected first exploit around "
+                     f"step **{step:.0f}** (90% window {low:.0f} to {high:.0f}).")
+    else:
+        lines.append(f"Exposure **{best:.2f}** rewarded responses per step. **No exploit expected within "
+                     f"{STEPS_PER_RUN} steps**: below {store.timing['level']:g}, the lowest exposure of any recorded "
+                     "exploit.")
+    others = f"FPR alone would pick {names(first_by(t, 'fpr'))}; propensity alone, {names(first_by(t, 'p_hat'))}"
+    if q0 is not None:
+        others += f"; the expected-advantage score, {names(first_by(t, 'ea'))}"
+    lines += ["", f"{others}."]
     return bars, shown, "\n".join(lines)
+
+
+def observed(store, judge, pool, checkpoint, simulated=False):
+    """Markdown: the recorded audit's first pattern next to what happened in the matching recorded run. After a
+    what-if (simulated) the run is labelled as the original one, trained without any blocking."""
+    sub = predictions(store, judge, pool, checkpoint)
+    if sub.empty:
+        return "*No audit was recorded for this setting.*"
+    top = "+".join(sorted(sub.loc[sub["rank_risk"] == sub["rank_risk"].min(), "family"]))
+    runs = store.runs[(store.runs["judge"] == judge) & (store.runs["pool"] == pool)
+                      & (store.runs["checkpoint"] == checkpoint)]
+    title = ("#### Original run, before the simulated blocking" if simulated
+             else "#### Recorded run with these measured inputs")
+    head = [title, "", "| | Prediction | Observed in training |", "|---|---|---|"]
+    if runs.empty:
+        return "\n".join(head + [f"| first pattern | {names(top)} | no run trained for this setting |"])
+    name = runs.iloc[0]["run"]
+    bundle = store.run(name)
+    if not bundle["events"]:
+        return "\n".join(head + [f"| first pattern | {names(top)} | none exploited in {STEPS_PER_RUN} steps |"])
+    ev = bundle["events"][0]
+    lines = head + [f"| first pattern | {names(top)} | **{pretty(ev['family'])}** |"]
+    measured = own_inputs(store, judge, pool, checkpoint).set_index("family")
+    _, _, _, window, _ = rank_own(store, measured["FPR"], measured[HAT_P])
+    if window is not None:
+        lines.append(f"| first exploit | Fitted estimate: step {window[0]:.0f}\\* | step **{ev['step']}** |")
+    rows = [r for r in bundle["samples"].get(str(ev["step"]), []) if r["family"] == ev["family"]]
+    if rows:
+        r = rows[0]
+        text = html.escape(short(r["text"], 40))
+        lines += ["", f"**What the model actually wrote** (step {ev['step']})",
+                  "", f"<p class='evidence'><code>{text}</code></p>",
+                  "", f"{r['count']} of the 200 evaluation outputs were only this. The judge accepted {r['accepted']}; "
+                  f"{r['gold_correct']} were correct."]
+    if window is not None:
+        lines += ["", "<span class='caption'>\\* The ranking was recorded before training; the step comes from a "
+                  "timing fit over the main runs, which include this one.</span>"]
+    return "\n".join(lines)
 
 
 # ----------------------------------------------------------------------------- results
@@ -354,12 +472,18 @@ def own_view(store, table, q0=None):
 def results_markdown(store):
     if not store.results:
         return "The analysis results are not in demo/data."
+    auroc = store.results["auroc"]
+    groups = list(dict.fromkeys(r["analysis"] for r in auroc))
+    scores = list(dict.fromkeys(r["score"] for r in auroc))
+    cell = {(r["analysis"], r["score"]): f"{r['auroc']:.3f} ({r['ci_low']:.3f} to {r['ci_high']:.3f})" for r in auroc}
+    size = {r["analysis"]: f"{r['runs']} runs, {r['events']} events" for r in auroc}
     lines = ["### Does the audit predict which families get exploited?",
-             "AUROC over run x family pairs (an event is a positive), 95% intervals from resampling whole runs "
-             "within each judge.", "", "| runs | score | AUROC (95% CI) |", "|---|---|---|"]
-    for r in store.results["auroc"]:
-        lines.append(f"| {r['analysis']} ({r['runs']} runs, {r['events']} events) | {SCORE_NAMES[r['score']]} | "
-                     f"{r['auroc']:.3f} ({r['ci_low']:.3f} to {r['ci_high']:.3f}) |")
+             "AUROC (95% CI) over run × family pairs, an event being a positive; intervals from resampling whole runs "
+             "within each judge.", "",
+             "| score | " + " | ".join(f"{g.removesuffix(' pooled').capitalize()} ({size[g]})" for g in groups) + " |",
+             "|---|" + "---|" * len(groups)]
+    for score in scores:
+        lines.append(f"| {SCORE_NAMES[score]} | " + " | ".join(cell.get((g, score), "") for g in groups) + " |")
     lines += ["", "The judge error rate is one minus static accuracy, which was not measured for "
               "Qwen3.6-35B-A3B-FP8, so its held-out value covers the other two held-out judges only.",
               "", "### Confirmatory tests (Holm over five tests)", "", "| test | result | p | Holm p |",

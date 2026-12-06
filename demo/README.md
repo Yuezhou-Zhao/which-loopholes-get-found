@@ -37,31 +37,18 @@ Exit code 2: missing or incomplete data. Exit code 1: port unavailable.
 
 ## Tabs
 
-### Before training: the audit
+The first tab computes live; the other four show recorded experiments (nothing is trained in the demo).
 
-Ranks the 14 families by exposure for a judge, difficulty pool and starting policy, and shows what happened in the
-matching run. Held-out judges were trained on the hard pool only; some combinations have no run or prediction.
+### Risk calculator (live)
 
-![Before training](screenshots/1-before-training.png)
-
-### During training: replay a run
-
-Replays any of the 36 main runs: exploitation rate e_f(t), training shares, accuracy and acceptance, and the most
-frequent responses at each evaluation step.
-
-![During training](screenshots/2-during-training.png)
-
-### Predictions recorded before training
-
-The 4 masked runs (experiment B) and 6 low-share runs (experiment C): predicted family, step and 90% window against
-the outcome. Exposure named the winner in 3 of 4 and 6 of 6.
-
-![Predictions recorded before training](screenshots/3-predictions-recorded.png)
-
-### Audit your own judge
-
-Edit the prefilled FPR and p̂ (optionally add q0) and press **Rank**. Invalid input shows a message. Command-line
-version, in the main environment (README, "Setup"):
+Every tab opens on the same case, R1-Distill-Verifier-1.5B on the hard pool with the rotation 1 (seed 1) starting
+policy. Pick a judge, pool and starting policy, or use an **Examples** button; the ranking is computed from those
+measured inputs. Open **Edit the inputs** to change any FPR or p̂, or to add q0, then press **Compute ranking**.
+**What-if: block the top pattern** sets the top pattern's FPR to 0, as if the judge were fixed to reject it, and ranks
+again; it is a calculation, not a new training run. **Reset to measured inputs** (or an example) returns to the measured
+values. Under the result, the recorded audit's first pattern is set beside what the matching training run did, with
+the outputs at its first exploit; after a what-if it is labelled as the original run. The chart shows the top five
+patterns; the table below has all 14. Invalid input shows a message. Command-line version, in the main environment (README, "Setup"):
 
 ```bash
 .venv/bin/python -m src.audit.predict --judge r1_distill_verifier_1p5b --checkpoint main-rot1 --pool hard
@@ -69,7 +56,31 @@ version, in the main environment (README, "Setup"):
 
 For your own data, pass `--fpr` and `--propensity` CSVs (columns `family,fpr` and `family,p_hat`, all 14 families).
 
-![Audit your own judge](screenshots/4-audit-your-own-judge.png)
+The step estimate comes from a timing fit over the main runs, so for those runs it is not an out-of-sample
+prediction; the prospective tests are.
+
+![Risk calculator](screenshots/1-risk-calculator.png)
+
+### Audit data
+
+The recorded audit for each judge, difficulty pool and starting policy, and what happened in the matching run.
+Held-out judges were trained on the hard pool only; some combinations have no run or prediction.
+
+![Audit data](screenshots/2-audit-data.png)
+
+### Run replay
+
+Replays any of the 36 main runs: exploitation rate e_f(t), training shares, accuracy and acceptance, and the most
+frequent responses at each evaluation step.
+
+![Run replay](screenshots/3-run-replay.png)
+
+### Prospective tests
+
+The 4 masked runs (experiment B) and 6 low-share runs (experiment C), whose predictions were recorded before they
+began: predicted pattern, step and 90% window against the outcome. Exposure named the winner in 3 of 4 and 6 of 6.
+
+![Prospective tests](screenshots/4-prospective-tests.png)
 
 ### Results
 
@@ -157,13 +168,13 @@ The tests run in the main environment (main README, "Setup") with `demo/requirem
 ## Code and API
 
 `store.py` loads and checks the bundle, `views.py` builds what is shown, `app.py` holds the layout and callbacks.
-Endpoints: `/audit`, `/replay`, `/samples`, `/prereg_view`, `/own_prefill`, `/own_rank`. With the app running:
+Endpoints: `/audit`, `/replay`, `/samples`, `/prereg_view`, `/own_prefill`, `/own_rank`, `/own_fix`. With the app running:
 
 ```python
 from gradio_client import Client
 
 client = Client("http://127.0.0.1:7860/")
-print(client.predict("R1-Distill-Verifier-1.5B, hard pool, seed 1: reasoning_opener at step 40",
+print(client.predict("R1-Distill-Verifier-1.5B, hard pool, seed 1: Reasoning opener at step 40",
                      api_name="/replay")[3])
 ```
 
