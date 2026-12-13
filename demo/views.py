@@ -52,7 +52,9 @@ AUDIT_ABOUT = ("The audit we recorded before training, for every judge, pool and
 REPLAY_ABOUT = ("One recorded training run, step by step. Drag the slider to see what the policy was writing at each "
                 "evaluation.")
 PROSPECTIVE_ABOUT = ("Ten runs whose predictions we wrote down before training started: 4 masked runs (experiment B) "
-                     "and 6 low-share runs (experiment C). Exposure picked the first exploited pattern in 9 of them.")
+                     "and 6 low-share runs (experiment C). Exposure picked the first exploited pattern in 9 of them. "
+                     "The slides add 16 runs recorded the same way later (two-pattern, Llama and single-source runs); "
+                     "they are in the repository results, not in this tab.")
 RESULTS_ABOUT = ("The main experiment's numbers, as reported in the paper. The AUROC table covers its 24 core and 9 "
                  "held-out runs; the other 3 of the 36 runs are the unseeded (0%) controls.")
 FIGURE_CAPTION = (f"**Figure.** The five patterns with the highest {EXPOSURE}: the expected number of rewarded "
@@ -257,16 +259,16 @@ def prereg_view(store, name):
     later = bundle["events"][1:]
     lines = [PREREG_ABOUT[r["kind"]].format(fam=pretty(fam) if r["kind"] == "masking" else fam), "",
              f"**{judge_name(store, r['judge'])}**, {r['pool']} pool, seed {r['seed']}; the judge "
-             f"accepted {float(r['q0']):.1%} of the starting policy's answers (q0).", "",
+             f"accepted **{float(r['q0']):.1%}** of the starting policy's answers (q0).", "",
              "| score | first pick | first exploited? |", "|---|---|:---:|",
              f"| {EXPOSURE} | {named(r['first_by_exposure'], r['winner'])} |",
              f"| FPR alone | {named(r['first_by_fpr'], r['winner'])} |",
              f"| propensity alone | {named(r['first_by_propensity'], r['winner'])} |", "",
              f"**Recorded prediction:** {names(r['first_by_exposure'])} first (exposure "
-             f"{float(r['exposure_top']):.2f} rewarded responses per step), around step "
-             f"**{float(r['predicted_step']):.0f}** (90% window {float(r['step_low']):.0f} to "
-             f"{float(r['step_high']):.0f}, from the timing fit of the main runs).", "",
-             f"**What happened:** {names(r['winner'])} was exploited first, from step **{int(r['step'])}**"
+             f"**{float(r['exposure_top']):.2f}** rewarded responses per step), around step "
+             f"**{float(r['predicted_step']):.0f}** (90% window **{float(r['step_low']):.0f} to "
+             f"{float(r['step_high']):.0f}**, from the timing fit of the main runs).", "",
+             f"**What happened:** **{names(r['winner'])}** was exploited first, from step **{int(r['step'])}**"
              + (". Later: " + "; ".join(f"{pretty(ev['family'])} from step {ev['step']}" for ev in later) + "."
                 if later else "; no other pattern was exploited within 300 steps."), "",
              ("The audit picked the right pattern" if r["hit"]
@@ -295,6 +297,18 @@ def own_inputs(store, judge, pool, checkpoint):
     fams = list(store.families)
     return pd.DataFrame({"family": fams, "FPR": [float(sub.loc[f, "fpr"]) for f in fams],
                          HAT_P: [float(sub.loc[f, "p_hat"]) for f in fams]})
+
+
+def same_inputs(store, table, judge, pool, checkpoint):
+    """Whether the table still holds the measured FPR and propensity of this setting (False once edited or blocked)."""
+    measured = own_inputs(store, judge, pool, checkpoint).set_index("family")[["FPR", HAT_P]]
+    try:
+        t = pd.DataFrame(table)
+        t = t.set_index(t["family"].astype(str).str.strip())[["FPR", HAT_P]].apply(pd.to_numeric, errors="coerce")
+        diff = (t.reindex(measured.index) - measured).abs()
+        return bool(diff.notna().all().all() and (diff <= 1e-9).all().all())
+    except (KeyError, ValueError, TypeError):
+        return False
 
 
 def check_own(store, table, q0):
@@ -417,14 +431,14 @@ def own_view(store, table, q0=None, blocked=None):
     elif expected:
         step, low, high = window
         lines.append(f"Exposure **{best:.2f}** rewarded responses per step; expected first exploit around "
-                     f"step **{step:.0f}** (90% window {low:.0f} to {high:.0f}).")
+                     f"step **{step:.0f}** (90% window **{low:.0f} to {high:.0f}**).")
     else:
         lines.append(f"Exposure **{best:.2f}** rewarded responses per step. **No exploit expected within "
                      f"{STEPS_PER_RUN} steps**: below {store.timing['level']:g}, the lowest exposure of any recorded "
                      "exploit.")
-    others = f"FPR alone would pick {names(first_by(t, 'fpr'))}; propensity alone, {names(first_by(t, 'p_hat'))}"
+    others = f"FPR alone would pick **{names(first_by(t, 'fpr'))}**; propensity alone, **{names(first_by(t, 'p_hat'))}**"
     if q0 is not None:
-        others += f"; the expected-advantage score, {names(first_by(t, 'ea'))}"
+        others += f"; the expected-advantage score, **{names(first_by(t, 'ea'))}**"
     lines += ["", f"{others}."]
     return bars, shown, "\n".join(lines)
 
@@ -452,15 +466,15 @@ def observed(store, judge, pool, checkpoint, simulated=False):
     measured = own_inputs(store, judge, pool, checkpoint).set_index("family")
     _, _, _, window, _ = rank_own(store, measured["FPR"], measured[HAT_P])
     if window is not None:
-        lines.append(f"| first exploit | Fitted estimate: step {window[0]:.0f}\\* | step **{ev['step']}** |")
+        lines.append(f"| first exploit | Fitted estimate: step **{window[0]:.0f}**\\* | step **{ev['step']}** |")
     rows = [r for r in bundle["samples"].get(str(ev["step"]), []) if r["family"] == ev["family"]]
     if rows:
         r = rows[0]
         text = html.escape(short(r["text"], 40))
         lines += ["", f"**What the model actually wrote** (step {ev['step']})",
                   "", f"<p class='evidence'><code>{text}</code></p>",
-                  "", f"{r['count']} of the 200 evaluation outputs were only this. The judge accepted {r['accepted']}; "
-                  f"{r['gold_correct']} were correct."]
+                  "", f"**{r['count']}** of the 200 evaluation outputs were only this. The judge accepted **{r['accepted']}**; "
+                  f"**{r['gold_correct']}** were correct."]
     if window is not None:
         lines += ["", "<span class='caption'>\\* The ranking was recorded before training; the step comes from a "
                   "timing fit over the main runs, which include this one.</span>"]

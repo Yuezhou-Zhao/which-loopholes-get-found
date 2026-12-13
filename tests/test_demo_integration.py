@@ -91,7 +91,7 @@ def test_predictions_recorded_before_training_tab(demo):
     for name, run in app.PREREG_LABELS.items():
         winner = app.views.names(app.PREREG.set_index("run").loc[run, "winner"])
         text, plot, responses = client.predict(name, api_name="/prereg_view")
-        assert f"**What happened:** {winner} was exploited first" in text
+        assert f"**What happened:** **{winner}** was exploited first" in text
         assert {"predicted step", "90% window", winner} <= {r["series"] for r in rows(plot)}
         assert len(rows(responses)) >= 1
 
@@ -102,9 +102,9 @@ def test_audit_your_own_judge_tab(demo):
                            api_name="/own_prefill")
     assert len(table["data"]) == 14
     bars, ranking, text = client.predict(table, "", api_name="/own_rank")
-    assert rows(ranking)[0]["family"] == "reasoning_opener" and "around step **39** (90% window 21 to 73)" in text
+    assert rows(ranking)[0]["family"] == "reasoning_opener" and "around step **39** (90% window **21 to 73**)" in text
     _, ranking, text = client.predict(table, "0.235", api_name="/own_rank")
-    assert "EA" in rows(ranking)[0] and "expected-advantage score, Reasoning opener" in text
+    assert "EA" in rows(ranking)[0] and "expected-advantage score, **Reasoning opener**" in text
 
 
 def test_fix_the_top_loophole_through_the_app(demo):

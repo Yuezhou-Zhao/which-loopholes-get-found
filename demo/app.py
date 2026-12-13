@@ -59,7 +59,7 @@ CSS = f"""
 .yes {{color: #1a7f37; font-weight: 600;}}
 .no {{color: #b42318; font-weight: 600;}}
 .result h3 {{margin: 0 0 6px; color: {NAVY}; font-weight: 700;}}
-.result strong, .observed strong {{color: {NAVY};}}
+.result strong, .observed strong, .prereg strong {{color: {NAVY};}}
 .caption {{color: #4b5563; font-size: 0.92em;}}
 .lede {{font-weight: 600;}}
 .left-col {{gap: 12px !important;}}
@@ -145,6 +145,12 @@ class Callbacks:
     def own_observed(self, judge_label, pool, seeding_label):
         return views.observed(self.store, self.judge_labels[judge_label], pool, views.SEEDINGS[seeding_label])
 
+    def own_observed_for(self, table, judge_label, pool, seeding_label):
+        """The recorded run, labelled as the original one once the inputs differ from the measured ones."""
+        judge, checkpoint = self.judge_labels[judge_label], views.SEEDINGS[seeding_label]
+        return views.observed(self.store, judge, pool, checkpoint,
+                              simulated=not views.same_inputs(self.store, table, judge, pool, checkpoint))
+
     def own_observed_simulated(self, judge_label, pool, seeding_label):
         return views.observed(self.store, self.judge_labels[judge_label], pool, views.SEEDINGS[seeding_label],
                               simulated=True)
@@ -192,7 +198,8 @@ def build_app(cb=None):
                             presets = [gr.Button(text, size="sm", min_width=0, elem_classes="btn-small")
                                        for text, *_ in PRESETS]
                 with gr.Column(scale=2):
-                    own_note = gr.Markdown(elem_classes="result")
+                    own_note = gr.Markdown("Measured inputs loaded. Click **Compute ranking** to rank the 14 patterns.",
+                                           elem_classes="result")
                     own_observed = gr.Markdown(elem_classes="observed")
             # Same 1:2 columns as the row above, so the caption lines up with the inputs and the chart with the result.
             with gr.Row(elem_classes="figure-row"):
@@ -219,7 +226,8 @@ def build_app(cb=None):
                     cb.own_observed, own_setting, own_observed, **PRIVATE)
 
             # Register the buttons first, or the .then() below takes the endpoint name "own_rank".
-            own_button.click(cb.own_rank, [own_table, own_q0], own_outputs, api_name="own_rank")
+            own_button.click(cb.own_rank, [own_table, own_q0], own_outputs, api_name="own_rank").then(
+                cb.own_observed_for, [own_table, *own_setting], own_observed, **PRIVATE)
             own_fix.click(cb.own_fix, [own_table, own_q0], [own_table, *own_outputs], api_name="own_fix").then(
                 cb.own_observed_simulated, own_setting, own_observed, **PRIVATE)
             gr.on([own_judge.change, own_pool.change, own_seeding.change], cb.own_prefill, own_setting, own_table,
@@ -267,7 +275,7 @@ def build_app(cb=None):
             gr.Markdown(views.PROSPECTIVE_ABOUT)
             prereg_run = gr.Dropdown(prereg, value=prereg[0] if prereg else None,
                                      label="run with a recorded prediction")
-            prereg_summary = gr.Markdown()
+            prereg_summary = gr.Markdown(elem_classes="prereg")
             prereg_e = gr.LinePlot(x="step", y="e_f(t)", color="series", height=420, x_lim=[0, views.STEPS_PER_RUN],
                                    **LINES, y_title="Exploitation rate",
                                    title="Exploitation rate e_f(t), with the predicted step and its 90% window")
@@ -283,9 +291,8 @@ def build_app(cb=None):
         app.load(cb.audit, [judge, pool, seeding], [bars, table, outcome], **PRIVATE)
         app.load(cb.replay, run, [e_plot, share_plot, rates_plot, summary, step, responses], **PRIVATE)
         app.load(cb.prereg_view, prereg_run, [prereg_summary, prereg_e, prereg_responses], **PRIVATE)
-        app.load(cb.own_prefill, own_setting, own_table, **PRIVATE).then(
-            cb.own_rank, [own_table, own_q0], own_outputs, **PRIVATE).then(
-            cb.own_observed, own_setting, own_observed, **PRIVATE)
+        # Only the inputs on load: the ranking appears when the user clicks Compute ranking.
+        app.load(cb.own_prefill, own_setting, own_table, **PRIVATE)
     return app
 
 

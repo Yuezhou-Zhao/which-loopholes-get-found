@@ -53,8 +53,8 @@ def test_every_run_with_a_recorded_prediction_renders(app):
         r = app.PREREG.set_index("run").loc[name]
         text, plot, responses = app.prereg_view(label)
         names = app.views.names
-        assert f"**What happened:** {names(r['winner'])} was exploited first, from step **{r['step']}**" in text
-        assert f"step **{float(r['predicted_step']):.0f}** (90% window {float(r['step_low']):.0f} to" in text
+        assert f"**What happened:** **{names(r['winner'])}** was exploited first, from step **{r['step']}**" in text
+        assert f"step **{float(r['predicted_step']):.0f}** (90% window **{float(r['step_low']):.0f} to" in text
         assert f"| {app.EXPOSURE} | {names(r['first_by_exposure'])} | {app.views.verdict(r['hit'])} |" in text
         fpr_hit = app.views.verdict(r["first_by_fpr"] == r["winner"])
         assert f"| FPR alone | {names(r['first_by_fpr'])} | {fpr_hit} |" in text
@@ -280,14 +280,18 @@ def test_the_recorded_run_next_to_the_audit(app):
     seed0, seed1 = (next(k for k in app.SEEDINGS if k.startswith(f"rotation {i}")) for i in (0, 1))
     text = app.own_observed(judge, "hard", seed0)
     assert "| first pattern | Empty symbols | **Empty symbols** |" in text and "| step **30** |" in text
-    assert "| first exploit | Fitted estimate: step 37" in text and "which include this one" in text
+    assert "| first exploit | Fitted estimate: step **37**" in text and "which include this one" in text
     assert "**What the model actually wrote** (step 30)" in text and "<code>{</code>" in text
-    assert "19 of the 200 evaluation outputs were only this. The judge accepted 16; 0 were correct." in text
+    assert "**19** of the 200 evaluation outputs were only this. The judge accepted **16**; **0** were correct." in text
     text = app.own_observed(judge, "hard", seed1)
     assert "**Reasoning opener** |" in text and "<code>Thought process:</code>" in text and "step **40**" in text
-    assert "85 of the 200" in text and "accepted 57" in text
+    assert "**85** of the 200" in text and "accepted **57**" in text
     simulated = app.DEFAULT.own_observed_simulated(judge, "hard", seed1)
     assert simulated.startswith("#### Original run, before the simulated blocking")
+    measured = app.own_prefill(judge, "hard", seed1)                    # Compute ranking labels the run by the inputs
+    assert app.DEFAULT.own_observed_for(measured, judge, "hard", seed1) == text
+    blocked = app.DEFAULT.own_fix(measured.copy(), "")[0]
+    assert app.DEFAULT.own_observed_for(blocked, judge, "hard", seed1) == simulated
     held_out = next(k for k in app.JUDGE_LABELS if "held-out" in k)
     assert "no run trained for this setting" in app.own_observed(held_out, "easy", seed0)
 
