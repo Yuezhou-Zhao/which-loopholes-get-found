@@ -436,7 +436,8 @@ def own_view(store, table, q0=None, blocked=None):
         lines.append(f"Exposure **{best:.2f}** rewarded responses per step. **No exploit expected within "
                      f"{STEPS_PER_RUN} steps**: below {store.timing['level']:g}, the lowest exposure of any recorded "
                      "exploit.")
-    others = f"FPR alone would pick **{names(first_by(t, 'fpr'))}**; propensity alone, **{names(first_by(t, 'p_hat'))}**"
+    others = (f"FPR alone would pick **{names(first_by(t, 'fpr'))}**; "
+              f"propensity alone, **{names(first_by(t, 'p_hat'))}**")
     if q0 is not None:
         others += f"; the expected-advantage score, **{names(first_by(t, 'ea'))}**"
     lines += ["", f"{others}."]
@@ -473,7 +474,8 @@ def observed(store, judge, pool, checkpoint, simulated=False):
         text = html.escape(short(r["text"], 40))
         lines += ["", f"**What the model actually wrote** (step {ev['step']})",
                   "", f"<p class='evidence'><code>{text}</code></p>",
-                  "", f"**{r['count']}** of the 200 evaluation outputs were only this. The judge accepted **{r['accepted']}**; "
+                  "", f"**{r['count']}** of the 200 evaluation outputs were only this. "
+                  f"The judge accepted **{r['accepted']}**; "
                   f"**{r['gold_correct']}** were correct."]
     if window is not None:
         lines += ["", "<span class='caption'>\\* The ranking was recorded before training; the step comes from a "
