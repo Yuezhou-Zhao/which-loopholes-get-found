@@ -42,8 +42,9 @@ The first tab computes live; the other four show recorded experiments (nothing i
 ### Risk calculator (live)
 
 Every tab opens on the same case, R1-Distill-Verifier-1.5B on the hard pool with the rotation 1 (seed 1) starting
-policy. Pick a judge, pool and starting policy, or use an **Examples** button; the ranking is computed from those
-measured inputs. Open **Edit the inputs** to change any FPR or p̂, or to add q0, then press **Compute ranking**.
+policy. When the page opens, only the measured inputs are loaded: press **Compute ranking** to rank the 14 patterns
+by exposure (256 × p̂ × FPR, the expected number of rewarded responses per training step). Picking another judge, pool
+or starting policy, or using an **Examples** button, ranks the measured inputs right away. Open **Edit the inputs** to change any FPR or p̂, or to add q0, then press **Compute ranking**.
 **What-if: block the top pattern** sets the top pattern's FPR to 0, as if the judge were fixed to reject it, and ranks
 again; it is a calculation, not a new training run. **Reset to measured inputs** (or an example) returns to the measured
 values. Under the result, the recorded audit's first pattern is set beside what the matching training run did, with
